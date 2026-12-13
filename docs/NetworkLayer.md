@@ -1,10 +1,10 @@
 # 네트워크 레이어 가이드
 
-sopkathon-ios2의 공통 네트워크 레이어 설정 방법과 새로운 API 연결을 위한 사용 방법에 대한 설명 문서입니다.
+speakids-iOS의 공통 네트워크 레이어 설정 방법과 새로운 API 연결을 위한 사용 방법에 대한 설명 문서입니다.
 
 - 통신 라이브러리: Alamofire 5.12.2 (SPM)
 - 비동기 방식: `async`/`await`
-- 위치: `sopkathon-ios2/sopkathon-ios2/Core/Network`
+- 위치: `speakids-iOS/speakids-iOS/Core/Network`
 
 ## 목차
 
@@ -29,11 +29,11 @@ sopkathon-ios2의 공통 네트워크 레이어 설정 방법과 새로운 API �
 1. `.xcodeproj`와 동일한 디렉토리에 `Config.xcconfig`를 생성합니다.
 
    ```
-   39-SOPKATHON-iOS-iOS2/
-   └─ sopkathon-ios2/
+   speakids-iOS/
+   └─ speakids-iOS/
       ├─ Config.xcconfig          ← 여기
-      ├─ sopkathon-ios2.xcodeproj
-      └─ sopkathon-ios2/
+      ├─ speakids-iOS.xcodeproj
+      └─ speakids-iOS/
    ```
 
 2. 여기에 한줄을 넣습니다. 호스트를 팀에서 공유해준 서버주소로 변경합니다.
@@ -44,10 +44,19 @@ sopkathon-ios2의 공통 네트워크 레이어 설정 방법과 새로운 API �
 
 `https://`를 `https:/$()/`라고 쓰는 것은 xcconfig에서 `//`를 주석의 시작으로 인식하기 때문입니다. `https://...`라고 쓰면 `https:` 까지만 값이 들어갑니다. `$()`는 빈 값으로 치환되면서 최종적으로 `https://api.example.com`이 됩니다.
 
+3. 실기기에서 실행할 때만 서명 설정을 추가합니다. 시뮬레이터만 쓰면 넣지 않아도 됩니다.
+
+   ```
+   DEVELOPMENT_TEAM = 본인 팀 ID
+   APP_BUNDLE_ID = com.speakids.app.dev.이름
+   ```
+
+   `APP_BUNDLE_ID`를 넣지 않으면 기본값 `com.speakids.app`을 씁니다. 이 값은 배포 계정에만 등록되므로, 다른 계정으로 실기기에 올릴 때는 위처럼 개인용 값을 넣습니다. Xcode의 Signing 화면에서 Team을 직접 고르면 `project.pbxproj`에 팀 ID가 적히니 고르지 않습니다.
+
 파일이 존재하지 않을 경우 빌드 에러 메시지는 아래와 같습니다.
 
 ```
-error: Unable to open base configuration reference file '.../sopkathon-ios2/Config.xcconfig'.
+error: Unable to open base configuration reference file '.../speakids-iOS/Config.xcconfig'.
 ```
 
 ## 2. 폴더 구조
@@ -486,7 +495,7 @@ extension MockHomeService: HomeServiceProtocol {
 }
 ```
 
-실제 구현과 Mock 중 무엇을 쓸지는 앱 루트 한 곳에서 정합니다. `App/sopkathon_ios2App.swift`의 `mode`를 `.mock`으로 바꾸면 모든 기능이 Mock Service를 사용합니다.
+실제 구현과 Mock 중 무엇을 쓸지는 앱 루트 한 곳에서 정합니다. `App/SpeakidsApp.swift`의 `mode`를 `.mock`으로 바꾸면 모든 기능이 Mock Service를 사용합니다.
 
 ```swift
 @State private var dependency = AppDependency(mode: .mock, baseService: BaseService.shared)

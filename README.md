@@ -126,9 +126,8 @@ speakids는 20대 및 신규 부임 어린이집 교사가 아이별 돌봄 내�
 ### 🌿 브랜치 컨벤션
 
 - 이슈를 만든 뒤 이슈 번호에 맞는 작업 브랜치를 만듭니다.
-- 형식: `<유형>/#<이슈번호>-<작업내용>`
-- 작업 내용은 짧은 영문 소문자와 하이픈으로 작성합니다.
-- 예: `feat/#2-login-api`, `design/#3-home-view`
+- 형식: `<유형>/#<이슈번호>`
+- 예: `feat/#2`, `design/#3`
 - 작업 시작 전 `main` 브랜치를 최신 상태로 갱신합니다.
 - `develop` 브랜치는 사용하지 않습니다. 작업 브랜치에서 `main`으로 PR을 보냅니다.
   
@@ -164,14 +163,14 @@ speakids는 20대 및 신규 부임 어린이집 교사가 아이별 돌봄 내�
 
 ```
 ├── docs/                         # 개발 문서
-└── sopkathon-ios2/
-    ├── sopkathon-ios2.xcodeproj/ # Xcode 프로젝트
-    ├── sopkathon-ios2/           # iOS 앱
+└── speakids-iOS/
+    ├── speakids-iOS.xcodeproj/   # Xcode 프로젝트
+    ├── speakids-iOS/             # iOS 앱
     │   ├── App/                  # 앱 진입점, 화면 이동, 의존성
     │   ├── Core/                 # 공통 디자인, 확장, 네트워크, 워치 연동, 알림
     │   ├── Feature/              # 기능별 화면과 로직
     │   └── Resource/             # 이미지, 폰트, 애니메이션, 앱 설정
-    └── SopkathonWatch/           # watchOS 앱
+    └── speakids-watchOS/         # watchOS 앱
         ├── App/                  # 워치 앱 진입점
         ├── Core/                 # 음성 녹음, 아이폰 전송
         └── Feature/              # 음성 메모 화면과 로직

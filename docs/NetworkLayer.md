@@ -44,6 +44,15 @@ speakids-iOS의 공통 네트워크 레이어 설정 방법과 새로운 API 연
 
 `https://`를 `https:/$()/`라고 쓰는 것은 xcconfig에서 `//`를 주석의 시작으로 인식하기 때문입니다. `https://...`라고 쓰면 `https:` 까지만 값이 들어갑니다. `$()`는 빈 값으로 치환되면서 최종적으로 `https://api.example.com`이 됩니다.
 
+3. 실기기에서 실행할 때만 서명 설정을 추가합니다. 시뮬레이터만 쓰면 넣지 않아도 됩니다.
+
+   ```
+   DEVELOPMENT_TEAM = 본인 팀 ID
+   APP_BUNDLE_ID = com.speakids.app.dev.이름
+   ```
+
+   `APP_BUNDLE_ID`를 넣지 않으면 기본값 `com.speakids.app`을 씁니다. 이 값은 배포 계정에만 등록되므로, 다른 계정으로 실기기에 올릴 때는 위처럼 개인용 값을 넣습니다. Xcode의 Signing 화면에서 Team을 직접 고르면 `project.pbxproj`에 팀 ID가 적히니 고르지 않습니다.
+
 파일이 존재하지 않을 경우 빌드 에러 메시지는 아래와 같습니다.
 
 ```

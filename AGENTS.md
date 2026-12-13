@@ -10,6 +10,7 @@ speakids-iOS에서 작업하는 코딩 에이전트가 따라야 하는 규칙�
 - 기본 actor 격리가 `MainActor`입니다(`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`). View, ViewModel, Service에 `@MainActor`를 붙이거나 `DispatchQueue.main`, `MainActor.run`으로 감싸지 않습니다.
 - Xcode 폴더 동기화 방식입니다. 파일을 폴더에 만들면 자동으로 타깃에 포함되므로 `project.pbxproj`를 수정하지 않습니다.
 - `Config.xcconfig`는 git에서 제외된 파일이고 없으면 빌드가 실패합니다. 이 파일을 만들거나 커밋하지 않고, 없으면 사용자에게 알립니다.
+- 번들 ID는 `APP_BUNDLE_ID`(기본값 `com.speakids.app`), 서명 팀은 `DEVELOPMENT_TEAM`으로 정합니다. 둘 다 각자의 `Config.xcconfig`에서 넣고, `project.pbxproj`에는 팀 ID를 커밋하지 않습니다.
 - 네트워크 레이어 사용법은 `docs/NetworkLayer.md`에 있습니다. API를 붙이기 전에 읽습니다.
 
 ## 2. 빌드 확인
@@ -615,7 +616,7 @@ API 연결 작업은 `feat`를 사용하고, 이슈와 PR에 `API` 라벨을 추
    xcrun simctl boot "<기종>"
    xcrun simctl bootstatus "<기종>"
    xcrun simctl install "<기종>" build/Build/Products/Debug-iphonesimulator/speakids-iOS.app
-   xcrun simctl launch "<기종>" com.h2e.sopkathon-ios2
+   xcrun simctl launch "<기종>" com.speakids.app
    xcrun simctl io "<기종>" screenshot build/<기종>.png
    xcrun simctl shutdown "<기종>"
    ```

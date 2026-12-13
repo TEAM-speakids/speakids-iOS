@@ -15,8 +15,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "940CFCC230B222E900CB7472"
-               BuildableName = "speakidsWatch.app"
-               BlueprintName = "speakidsWatch"
+               BuildableName = "speakids-watchOS.app"
+               BlueprintName = "speakids-watchOS"
                ReferencedContainer = "container:speakids-iOS.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -59,7 +59,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "940CFCC230B222E900CB7472"
-            BuildableName = "speakidsWatch.app"
+            BuildableName = "speakids-watchOS.app"
             ReferencedContainer = "container:speakids-iOS.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -75,7 +75,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "940CFCC230B222E900CB7472"
-            BuildableName = "speakidsWatch.app"
+            BuildableName = "speakids-watchOS.app"
             ReferencedContainer = "container:speakids-iOS.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

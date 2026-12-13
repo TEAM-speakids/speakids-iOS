@@ -1,6 +1,6 @@
 //
 //  SpeakidsWatchApp.swift
-//  speakidsWatch
+//  speakids-watchOS
 //
 //  Created by h2e on 11/22/26.
 //

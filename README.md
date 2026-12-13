@@ -164,14 +164,14 @@ speakids는 20대 및 신규 부임 어린이집 교사가 아이별 돌봄 내�
 
 ```
 ├── docs/                         # 개발 문서
-└── sopkathon-ios2/
-    ├── sopkathon-ios2.xcodeproj/ # Xcode 프로젝트
-    ├── sopkathon-ios2/           # iOS 앱
+└── speakids-iOS/
+    ├── speakids-iOS.xcodeproj/   # Xcode 프로젝트
+    ├── speakids-iOS/             # iOS 앱
     │   ├── App/                  # 앱 진입점, 화면 이동, 의존성
     │   ├── Core/                 # 공통 디자인, 확장, 네트워크, 워치 연동, 알림
     │   ├── Feature/              # 기능별 화면과 로직
     │   └── Resource/             # 이미지, 폰트, 애니메이션, 앱 설정
-    └── SopkathonWatch/           # watchOS 앱
+    └── speakidsWatch/            # watchOS 앱
         ├── App/                  # 워치 앱 진입점
         ├── Core/                 # 음성 녹음, 아이폰 전송
         └── Feature/              # 음성 메모 화면과 로직

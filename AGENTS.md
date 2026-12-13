@@ -1,6 +1,6 @@
 # AGENTS.md
 
-sopkathon-ios2에서 작업하는 코딩 에이전트가 따라야 하는 규칙입니다. 팀원마다 다른 에이전트를 써도 같은 모양의 코드가 나오게 하는 것이 목적입니다.
+speakids-iOS에서 작업하는 코딩 에이전트가 따라야 하는 규칙입니다. 팀원마다 다른 에이전트를 써도 같은 모양의 코드가 나오게 하는 것이 목적입니다.
 
 ## 1. 프로젝트 정보
 
@@ -17,23 +17,23 @@ sopkathon-ios2에서 작업하는 코딩 에이전트가 따라야 하는 규칙
 작업을 끝냈다고 말하기 전에 아래 명령으로 빌드가 성공하는지 확인합니다.
 
 ```bash
-xcodebuild -project sopkathon-ios2/sopkathon-ios2.xcodeproj -scheme sopkathon-ios2 -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-워치 앱(`SopkathonWatch` 타깃)을 건드렸다면 아래 명령으로 워치 빌드도 확인합니다.
+워치 앱(`speakidsWatch` 타깃)을 건드렸다면 아래 명령으로 워치 빌드도 확인합니다.
 
 ```bash
-xcodebuild -project sopkathon-ios2/sopkathon-ios2.xcodeproj -scheme SopkathonWatch -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakidsWatch -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-- 워치 앱 코드는 `sopkathon-ios2/SopkathonWatch/`에 둡니다.
+- 워치 앱 코드는 `speakids-iOS/speakidsWatch/`에 둡니다.
 - 워치는 `Core/Network`, `Feature/CareRecord`, `App/AppDependency.swift`, `Core/Extension/Font+.swift`, Pretendard 폰트를 아이폰 앱과 같이 씁니다. 이 파일들이 SwiftUI나 UIKit 전용 API, 워치 타깃에 없는 타입을 쓰면 워치 빌드가 깨지므로, 수정했다면 워치 빌드도 확인합니다.
-- 워치에서 같이 쓸 파일을 늘리려면 Xcode에서 그 파일의 Target Membership에 `SopkathonWatch`를 체크합니다.
+- 워치에서 같이 쓸 파일을 늘리려면 Xcode에서 그 파일의 Target Membership에 `speakidsWatch`를 체크합니다.
 
 ## 3. 폴더 구조
 
 ```
-sopkathon-ios2/sopkathon-ios2/
+speakids-iOS/speakids-iOS/
 ├─ App/                      앱 진입점, RootView, AppDependency, AppRouter, Route
 ├─ Core/
 │  ├─ Network/               공통 네트워크 레이어 (6개 파일 고정)
@@ -354,7 +354,7 @@ struct HomeView: View {
 
 ### 의존성 주입
 
-- **`BaseService.shared`를 직접 쓰지 않습니다.** 앱 루트(`App/sopkathon_ios2App.swift`)에서 `AppDependency`를 만들 때 한 번만 넣고, 그 밖의 코드는 모두 프로토콜(`any BaseServiceProtocol`, `any <기능>ServiceProtocol`)로 주입받습니다.
+- **`BaseService.shared`를 직접 쓰지 않습니다.** 앱 루트(`App/SpeakidsApp.swift`)에서 `AppDependency`를 만들 때 한 번만 넣고, 그 밖의 코드는 모두 프로토콜(`any BaseServiceProtocol`, `any <기능>ServiceProtocol`)로 주입받습니다.
 - Service와 ViewModel의 `init`에 기본값을 주지 않습니다. (`= BaseService.shared`, `= HomeService()` 금지)
 - 실제 구현과 Mock 중 무엇을 쓸지는 앱 루트의 `AppDependency(mode:)` 한 곳에서 정합니다. `.live`는 실제 Service, `.mock`은 Mock Service를 씁니다.
 - 기능마다 `<기능>Service.swift` 맨 아래에 `extension AppDependency`를 두고, `mode`에 따라 실제 Service나 Mock Service를 돌려주는 프로퍼티를 만듭니다. `App/AppDependency.swift`는 수정하지 않습니다.
@@ -450,7 +450,7 @@ struct HomeView: View {
   ```swift
   //
   //  HomeView.swift
-  //  sopkathon-ios2
+  //  speakids-iOS
   //
   //  Created by <작성자> on 11/19/26.
   //
@@ -607,7 +607,7 @@ API 연결 작업은 `feat`를 사용하고, 이슈와 PR에 `API` 라벨을 추
 1. 시뮬레이터용으로 빌드합니다. 결과물은 git에서 제외된 `build/` 폴더에 생깁니다.
 
    ```bash
-   xcodebuild -project sopkathon-ios2/sopkathon-ios2.xcodeproj -scheme sopkathon-ios2 -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+   xcodebuild -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-iOS -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
    ```
 
 2. 세 기종 각각에 대해 부팅, 설치, 실행, 스크린샷을 합니다. `<기종>`에는 위 표의 이름을 그대로 넣습니다.
@@ -615,7 +615,7 @@ API 연결 작업은 `feat`를 사용하고, 이슈와 PR에 `API` 라벨을 추
    ```bash
    xcrun simctl boot "<기종>"
    xcrun simctl bootstatus "<기종>"
-   xcrun simctl install "<기종>" build/Build/Products/Debug-iphonesimulator/sopkathon-ios2.app
+   xcrun simctl install "<기종>" build/Build/Products/Debug-iphonesimulator/speakids-iOS.app
    xcrun simctl launch "<기종>" com.h2e.sopkathon-ios2
    xcrun simctl io "<기종>" screenshot build/<기종>.png
    xcrun simctl shutdown "<기종>"

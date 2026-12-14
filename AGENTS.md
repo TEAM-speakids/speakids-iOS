@@ -60,6 +60,17 @@ xcodebuild -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-watchOS
 - 같이 쓰는 파일: `Core/Network`, `Feature/CareRecord`, `App/AppDependency.swift`, `Core/Extension/Font+.swift`, Pretendard 폰트. 이 파일들에 워치에 없는 API를 쓰면 워치 빌드가 깨집니다.
 - 같이 쓸 파일을 늘리려면 Xcode에서 그 파일의 Target Membership에 `speakids-watchOS`를 체크합니다.
 
+테스트는 아래 명령으로 실행합니다.
+
+```bash
+xcodebuild test -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-iOS -destination 'platform=iOS Simulator,name=iPhone 18 Pro' CODE_SIGNING_ALLOWED=NO
+```
+
+- 테스트는 `speakids-iOS/speakids-iOSTests/`에 앱과 같은 폴더 구조로 둡니다. (`Feature/Home/HomeMapperTests.swift`)
+- Swift Testing(`import Testing`, `@Test`, `#expect`)을 쓰고, 앱 코드는 `@testable import speakids_iOS`로 가져옵니다.
+- 파일과 타입 이름은 `<대상 타입>Tests`입니다.
+- 서버에 실제로 요청하지 않습니다. Service는 Mock을 넣어 테스트합니다.
+
 ## 3. 폴더와 이름
 
 ```
@@ -223,7 +234,7 @@ xcrun simctl shutdown "<기종>"
 
 ## 8. 끝내기 전 확인
 
-1. 2번의 명령으로 빌드가 성공했는가
+1. 2번의 명령으로 빌드와 테스트가 성공했는가
 2. 새 타입 이름이 3번의 표와 맞는가
 3. DTO와 Model에 변환 코드가 없고, 변환이 전부 Mapper에 있는가
 4. 한 번만 쓰이는 View를 `struct`로 빼지 않았는가

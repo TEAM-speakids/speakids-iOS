@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+
+      - name: Prepare build configuration
+        run: |
+          printf '%s\n' 'BASE_URL = https:/$()/example.invalid' > speakids-iOS/Config.xcconfig
+
+      - name: Build iOS
+        run: |
+          xcodebuild \
+            -project speakids-iOS/speakids-iOS.xcodeproj \
+            -scheme speakids-iOS \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Test iOS
+        run: |
+          xcodebuild \
+            -project speakids-iOS/speakids-iOS.xcodeproj \
+            -scheme speakids-iOS \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      - name: Build watchOS
+        run: |
+          xcodebuild \
+            -project speakids-iOS/speakids-iOS.xcodeproj \
+            -scheme speakids-watchOS \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

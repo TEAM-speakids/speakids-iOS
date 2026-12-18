@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -11,8 +15,10 @@ jobs:
   build-and-test:
     name: Build and Test
     runs-on: xcode-27
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      IOS_TEST_DESTINATION: platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2
 
     steps:
       - name: Checkout
@@ -25,33 +31,59 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available
 
+      - name: Cache Swift packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: ${{ runner.os }}-${{ runner.arch }}-xcode-27.2-swiftpm-${{ hashFiles('**/Package.resolved') }}
+
       - name: Prepare build configuration
+        id: prepare-config
         run: |
           printf '%s\n' 'BASE_URL = https:/$()/example.invalid' > speakids-iOS/Config.xcconfig
 
-      - name: Build iOS
+      - name: Build iOS for testing
         run: |
           xcodebuild \
             -project speakids-iOS/speakids-iOS.xcodeproj \
             -scheme speakids-iOS \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "$IOS_TEST_DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/iOSDerivedData" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -resultBundlePath "$RUNNER_TEMP/ios-build.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build-for-testing
 
       - name: Test iOS
         run: |
           xcodebuild \
             -project speakids-iOS/speakids-iOS.xcodeproj \
             -scheme speakids-iOS \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -destination "$IOS_TEST_DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/iOSDerivedData" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -resultBundlePath "$RUNNER_TEMP/ios-test.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
-            test
+            test-without-building
 
       - name: Build watchOS
+        if: ${{ !cancelled() && steps.prepare-config.outcome == 'success' }}
         run: |
           xcodebuild \
             -project speakids-iOS/speakids-iOS.xcodeproj \
             -scheme speakids-watchOS \
             -destination 'generic/platform=watchOS Simulator' \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -resultBundlePath "$RUNNER_TEMP/watchos-build.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload Xcode results on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcode-results-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/*.xcresult

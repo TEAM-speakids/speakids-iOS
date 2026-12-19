@@ -12,6 +12,14 @@ struct HomeView: View {
     @Environment(WatchSyncReceiver.self) private var watchSyncReceiver
     @State private var viewModel: HomeViewModel
 
+    private var children: [HomeChildModel] {
+        viewModel.home?.unrecordedChildren ?? []
+    }
+
+    private var records: [HomeRecordModel] {
+        viewModel.home?.records ?? []
+    }
+    
     init(viewModel: HomeViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
@@ -40,14 +48,6 @@ struct HomeView: View {
         .task(id: watchSyncReceiver.careRecordSavedCount) {
             await viewModel.fetchHome()
         }
-    }
-
-    private var children: [HomeChildModel] {
-        viewModel.home?.unrecordedChildren ?? []
-    }
-
-    private var records: [HomeRecordModel] {
-        viewModel.home?.records ?? []
     }
 
     private var backgroundView: some View {

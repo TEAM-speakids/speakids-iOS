@@ -12,15 +12,15 @@ import Observation
 final class HomeViewModel {
     private(set) var home: HomeModel?
     private(set) var hasFetched = false
+    
+    var todayText: String {
+        Self.dateFormatter.string(from: Date())
+    }
 
     private let service: any HomeServiceProtocol
 
     init(service: any HomeServiceProtocol) {
         self.service = service
-    }
-
-    var todayText: String {
-        Self.dateFormatter.string(from: Date())
     }
 
     func fetchHome() async {

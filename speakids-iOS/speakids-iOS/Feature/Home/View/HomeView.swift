@@ -148,12 +148,7 @@ struct HomeView: View {
                 VStack(spacing: Metric.recordSpacing) {
                     if viewModel.hasFetched {
                         ForEach(records) { record in
-                            HomeRecordRow(
-                                name: record.childName,
-                                colorID: record.colorID,
-                                time: viewModel.timeText(for: record.recordedAt),
-                                category: record.category
-                            )
+                            recordRowView(record)
                         }
                     } else {
                         ForEach(0..<Metric.skeletonRecordCount, id: \.self) { _ in
@@ -227,6 +222,28 @@ struct HomeView: View {
             .typography(.subHeader1)
             .foregroundStyle(.textBlack)
     }
+    
+    private func recordRowView(_ record: HomeRecordModel) -> some View {
+        HStack(spacing: Metric.recordRowSpacing) {
+            ProfileCard(childID: record.colorID, name: record.childName, size: .small)
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(record.childName)
+                    .typography(.caption2)
+                    .frame(height: Metric.recordNameHeight)
+
+                Text(viewModel.timeText(for: record.recordedAt))
+                    .typography(.body5)
+                    .frame(height: Metric.recordTimeHeight)
+            }
+            .foregroundStyle(.textBlack)
+
+            Spacer()
+
+            HomeLabelCheck(category: record.category)
+        }
+        .frame(height: Metric.recordRowHeight)
+    }
 }
 
 private extension HomeView {
@@ -266,5 +283,9 @@ private extension HomeView {
         static let skeletonTimeWidth: CGFloat = 84
         static let skeletonLabelWidth: CGFloat = 64
         static let skeletonLabelHeight: CGFloat = 26
+        static let recordRowHeight: CGFloat = 42
+        static let recordRowSpacing: CGFloat = 8
+        static let recordNameHeight: CGFloat = 23
+        static let recordTimeHeight: CGFloat = 18
     }
 }

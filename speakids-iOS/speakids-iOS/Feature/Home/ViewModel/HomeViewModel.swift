@@ -12,7 +12,7 @@ import Observation
 final class HomeViewModel {
     private(set) var home: HomeModel?
     private(set) var hasFetched = false
-    
+
     var todayText: String {
         Self.dateFormatter.string(from: Date())
     }
@@ -40,13 +40,21 @@ final class HomeViewModel {
 }
 
 private extension HomeViewModel {
-    static let dateFormatter = makeFormatter(format: "M월 d일 EEEE")
-    static let timeFormatter = makeFormatter(format: "a h:mm")
+    static let dateFormatter = makeFormatter(format: Format.today)
+    static let timeFormatter = makeFormatter(format: Format.time)
 
     static func makeFormatter(format: String) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.locale = Locale(identifier: Format.localeIdentifier)
         formatter.dateFormat = format
         return formatter
+    }
+}
+
+private extension HomeViewModel {
+    enum Format {
+        static let today = "M월 d일 EEEE"
+        static let time = "a h:mm"
+        static let localeIdentifier = "ko_KR"
     }
 }

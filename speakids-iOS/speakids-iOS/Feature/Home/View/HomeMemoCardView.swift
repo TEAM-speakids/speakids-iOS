@@ -40,9 +40,11 @@ struct HomeMemoCardView: View {
     }
 }
 
-private enum Metric {
-    static let height: CGFloat = 111
-    static let cornerRadius: CGFloat = 28
-    static let iconSize: CGFloat = 34
-    static let shadowRadius: CGFloat = 4.5
+private extension HomeMemoCardView {
+    enum Metric {
+        static let height: CGFloat = 111
+        static let cornerRadius: CGFloat = 28
+        static let iconSize: CGFloat = 34
+        static let shadowRadius: CGFloat = 4.5
+    }
 }

@@ -126,7 +126,7 @@ struct HomeView: View {
 
     private var memoSectionView: some View {
         VStack(alignment: .leading, spacing: Metric.sectionTitleSpacing) {
-            sectionTitle("돌봄 기록 작성하기")
+            sectionTitleView("돌봄 기록 작성하기")
 
             HStack(spacing: Metric.cardSpacing) {
                 HomeMemoCard(kind: .text) {
@@ -142,7 +142,7 @@ struct HomeView: View {
 
     private var recordSectionView: some View {
         VStack(alignment: .leading, spacing: Metric.sectionTitleSpacing) {
-            sectionTitle("오늘의 기록")
+            sectionTitleView("오늘의 기록")
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: Metric.recordSpacing) {
@@ -192,7 +192,7 @@ struct HomeView: View {
 
     private var shortcutSectionView: some View {
         VStack(alignment: .leading, spacing: Metric.shortcutTitleSpacing) {
-            sectionTitle("바로가기")
+            sectionTitleView("바로가기")
 
             HStack {
                 Text("오늘 하루 브리핑 작성하기")
@@ -217,7 +217,7 @@ struct HomeView: View {
         }
     }
 
-    private func sectionTitle(_ title: String) -> some View {
+    private func sectionTitleView(_ title: String) -> some View {
         Text(title)
             .typography(.subHeader1)
             .foregroundStyle(.textBlack)

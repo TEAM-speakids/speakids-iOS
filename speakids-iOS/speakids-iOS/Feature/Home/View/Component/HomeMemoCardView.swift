@@ -1,5 +1,5 @@
 //
-//  HomeMemoCard.swift
+//  HomeMemoCardView.swift
 //  speakids-iOS
 //
 //  Created by dayeon on 11/22/26.
@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct HomeMemoCard: View {
+struct HomeMemoCardView: View {
     private let kind: HomeMemoCardKind
     private let action: () -> Void
 

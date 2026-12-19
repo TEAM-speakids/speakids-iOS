@@ -129,11 +129,11 @@ struct HomeView: View {
             sectionTitleView("돌봄 기록 작성하기")
 
             HStack(spacing: Metric.cardSpacing) {
-                HomeMemoCard(kind: .text) {
+                HomeMemoCardView(kind: .text) {
                     router.push(.recordInput)
                 }
 
-                HomeMemoCard(kind: .voice) {
+                HomeMemoCardView(kind: .voice) {
                     router.presentSheet(.voiceInput(teacherName: viewModel.home?.teacherName ?? ""))
                 }
             }

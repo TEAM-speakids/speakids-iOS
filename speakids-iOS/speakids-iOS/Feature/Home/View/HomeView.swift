@@ -240,9 +240,25 @@ struct HomeView: View {
 
             Spacer()
 
-            HomeLabelCheck(category: record.category)
+            labelCheckView(record.category)
         }
         .frame(height: Metric.recordRowHeight)
+    }
+    
+    private func labelCheckView(_ category: CareRecordCategoryModel) -> some View {
+        HStack(spacing: Metric.labelSpacing) {
+            Text(category.title)
+                .typography(.caption2)
+                .foregroundStyle(.baseWhite)
+
+            Image(.iconLabelCheck)
+                .resizable()
+                .frame(width: Metric.labelIconSize, height: Metric.labelIconSize)
+        }
+        .padding(.horizontal, Metric.labelHorizontalPadding)
+        .frame(height: Metric.labelHeight)
+        .background(.pointMint100)
+        .clipShape(Capsule())
     }
 }
 
@@ -287,5 +303,9 @@ private extension HomeView {
         static let recordRowSpacing: CGFloat = 8
         static let recordNameHeight: CGFloat = 23
         static let recordTimeHeight: CGFloat = 18
+        static let labelHeight: CGFloat = 42
+        static let labelHorizontalPadding: CGFloat = 8
+        static let labelSpacing: CGFloat = 3
+        static let labelIconSize: CGFloat = 27
     }
 }

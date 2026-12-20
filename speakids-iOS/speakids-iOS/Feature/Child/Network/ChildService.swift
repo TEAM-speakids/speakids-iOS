@@ -41,7 +41,7 @@ extension ChildService: ChildServiceProtocol {
         let response: ChildIDResponseDTO = try await baseService.request(
             ChildEndpoint.createChild(request)
         )
-        return response.childID
+        return ChildMapper.map(response)
     }
 
     func updateChild(childID: Int, _ draft: ChildDraftModel) async throws {

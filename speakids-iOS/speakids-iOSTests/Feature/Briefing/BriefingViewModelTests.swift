@@ -217,16 +217,139 @@ struct BriefingViewModelTests {
         #expect(viewModel.refiningBriefingID == nil)
         #expect(service.updateCallCount == 1)
     }
+    
+    @Test
+    func preventsDuplicateCreation() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+
+        service.shouldSuspendCreate = true
+
+        let firstTask = Task {
+            defer { service.createGate.finishAttempt() }
+            await viewModel.prepareDailyBriefing(kidID: 2)
+        }
+
+        guard await service.createGate.waitUntilSuspended() else {
+            Issue.record("첫 번째 생성 요청이 중단되지 않았습니다.")
+            await firstTask.value
+            return
+        }
+
+        #expect(viewModel.generatingKidID == 2)
+
+        await viewModel.prepareDailyBriefing(kidID: 2)
+
+        #expect(service.createCallCount == 1)
+
+        service.createGate.resume()
+        await firstTask.value
+
+        #expect(viewModel.generatingKidID == nil)
+        #expect(
+            viewModel.briefing?.kids.first { $0.id == 2 }?.briefing != nil
+        )
+    }
+    
+    @Test
+    func preventsDuplicateUpdate() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+
+        service.shouldSuspendUpdate = true
+
+        let firstTask = Task {
+            defer { service.updateGate.finishAttempt() }
+
+            await viewModel.updateDailyBriefing(
+                briefingID: 5,
+                instruction: "더 간결하게"
+            )
+        }
+
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("첫 번째 수정 요청이 중단되지 않았습니다.")
+            await firstTask.value
+            return
+        }
+
+        #expect(viewModel.refiningBriefingID == 5)
+
+        await viewModel.updateDailyBriefing(
+            briefingID: 5,
+            instruction: "더 자세하게"
+        )
+
+        #expect(service.updateCallCount == 1)
+
+        service.updateGate.resume()
+        await firstTask.value
+
+        #expect(viewModel.refiningBriefingID == nil)
+
+        let content = viewModel.briefing?.kids
+            .first { $0.id == 1 }?.briefing?.content
+
+        #expect(
+            content == "더 간결하게 요청을 반영해 브리핑을 다듬었어요."
+        )
+    }
+    
+    @Test
+    func preventsUpdateWhileCreating() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+
+        service.shouldSuspendCreate = true
+
+        let firstTask = Task {
+            defer { service.createGate.finishAttempt() }
+            await viewModel.prepareDailyBriefing(kidID: 2)
+        }
+
+        guard await service.createGate.waitUntilSuspended() else {
+            Issue.record("생성 요청이 중단되지 않았습니다.")
+            await firstTask.value
+            return
+        }
+
+        #expect(viewModel.generatingKidID == 2)
+
+        await viewModel.updateDailyBriefing(
+            briefingID: 5,
+            instruction: "더 간결하게"
+        )
+
+        #expect(service.createCallCount == 1)
+        #expect(service.updateCallCount == 0)
+
+        service.createGate.resume()
+        await firstTask.value
+
+        #expect(viewModel.generatingKidID == nil)
+        #expect(viewModel.refiningBriefingID == nil)
+    }
 }
 
 private final class BriefingServiceSpy {
     var shouldFailFetch = false
     var shouldFailCreate = false
     var shouldFailUpdate = false
+    var shouldSuspendCreate = false
+    var shouldSuspendUpdate = false
 
     var fetchCallCount = 0
     var createCallCount = 0
     var updateCallCount = 0
+
+    let createGate = BriefingRequestGate()
+    let updateGate = BriefingRequestGate()
     
     private let mockService = MockBriefingService()
 }
@@ -251,11 +374,15 @@ extension BriefingServiceSpy: BriefingServiceProtocol {
         date: String
     ) async throws -> BriefingMessageModel {
         createCallCount += 1
-        
+
         if shouldFailCreate {
             throw MockBriefingError.requestFailed
         }
-        
+
+        if shouldSuspendCreate && createCallCount == 1 {
+            await createGate.suspend()
+        }
+
         return try await mockService.createDailyBriefing(
             kidID: kidID,
             date: date
@@ -267,15 +394,63 @@ extension BriefingServiceSpy: BriefingServiceProtocol {
         instruction: String
     ) async throws -> BriefingMessageModel {
         updateCallCount += 1
-        
+
         if shouldFailUpdate {
             throw MockBriefingError.requestFailed
         }
-        
+
+        if shouldSuspendUpdate && updateCallCount == 1 {
+            await updateGate.suspend()
+        }
+
         return try await mockService.updateDailyBriefing(
             briefingID: briefingID,
             instruction: instruction
         )
+    }
+}
+
+private final class BriefingRequestGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var startedContinuation: CheckedContinuation<Bool, Never>?
+    private var hasFinishedAttempt = false
+
+    func suspend() async {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+
+            let started = startedContinuation
+            startedContinuation = nil
+            started?.resume(returning: true)
+        }
+    }
+
+    func waitUntilSuspended() async -> Bool {
+        if continuation != nil {
+            return true
+        }
+
+        if hasFinishedAttempt {
+            return false
+        }
+
+        return await withCheckedContinuation { continuation in
+            startedContinuation = continuation
+        }
+    }
+
+    func resume() {
+        let pending = continuation
+        continuation = nil
+        pending?.resume()
+    }
+
+    func finishAttempt() {
+        hasFinishedAttempt = true
+
+        let started = startedContinuation
+        startedContinuation = nil
+        started?.resume(returning: false)
     }
 }
 

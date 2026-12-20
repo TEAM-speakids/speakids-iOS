@@ -25,7 +25,7 @@ struct ChildListView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .bottomTrailing) {
-            registerButton
+            registerButtonView
         }
         .background { backgroundView }
         .task(id: viewModel.keyword) {
@@ -82,7 +82,7 @@ struct ChildListView: View {
         .frame(height: Metric.rowHeight)
     }
 
-    private var registerButton: some View {
+    private var registerButtonView: some View {
         Button {
             router.push(.childRegister)
         } label: {

@@ -54,6 +54,9 @@ enum ChildMapper {
             note: note(draft.note)
         )
     }
+    static func map(_ dto: ChildIDResponseDTO) -> Int {
+        dto.childID
+    }
 
     private static func map(_ dto: ChildrenResponseDTO.Child) -> ChildModel {
         ChildModel(id: dto.childID, name: dto.name)

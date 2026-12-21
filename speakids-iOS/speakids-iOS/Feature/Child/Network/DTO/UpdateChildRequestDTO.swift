@@ -11,6 +11,23 @@ struct UpdateChildRequestDTO: Encodable {
     let gender: String?
     let parent: Parent?
     let note: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case birthDate
+        case gender
+        case parent
+        case note
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(birthDate, forKey: .birthDate)
+        try container.encodeIfPresent(gender, forKey: .gender)
+        try container.encodeIfPresent(parent, forKey: .parent)
+        try container.encode(note, forKey: .note)
+    }
 }
 
 extension UpdateChildRequestDTO {

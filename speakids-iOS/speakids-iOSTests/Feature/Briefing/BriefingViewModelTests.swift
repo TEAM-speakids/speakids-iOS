@@ -80,7 +80,7 @@ struct BriefingViewModelTests {
         #expect(viewModel.isSent(kidID: 1))
         #expect(viewModel.sentKidIDs.contains(1))
     }
-    
+
     @Test
     func setsHasFetchedWhenFetchFails() async {
         let service = BriefingServiceSpy()
@@ -94,7 +94,7 @@ struct BriefingViewModelTests {
         #expect(viewModel.hasFetched)
         #expect(service.fetchCallCount == 1)
     }
-    
+
     @Test
     func doesNotCreateExistingBriefing() async {
         let service = BriefingServiceSpy()
@@ -221,7 +221,7 @@ struct BriefingViewModelTests {
         #expect(viewModel.refiningBriefingID == nil)
         #expect(service.updateCallCount == 1)
     }
-    
+
     @Test
     func preventsDuplicateCreation() async {
         let service = BriefingServiceSpy()
@@ -256,7 +256,7 @@ struct BriefingViewModelTests {
             viewModel.briefing?.kids.first { $0.id == 2 }?.briefing != nil
         )
     }
-    
+
     @Test
     func preventsDuplicateUpdate() async {
         let service = BriefingServiceSpy()
@@ -302,7 +302,7 @@ struct BriefingViewModelTests {
             content == "더 간결하게 요청을 반영해 브리핑을 다듬었어요."
         )
     }
-    
+
     @Test
     func preventsUpdateWhileCreating() async {
         let service = BriefingServiceSpy()
@@ -1167,6 +1167,87 @@ struct BriefingViewModelTests {
         #expect(viewModel.sendTarget != nil)
     }
 
+    @Test
+    func completesDailyBriefingFlowForAllKids() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        let isFetched = await viewModel.fetchDailyBriefings()
+        #expect(isFetched)
+        viewModel.selectInitialKid()
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.selectedKidID == 1)
+
+        viewModel.instruction = "더 간결하게"
+        await viewModel.refineSelectedBriefing()
+        let firstTarget = try #require(viewModel.sendTarget)
+        let firstDraft = try #require(viewModel.messageDraft(for: firstTarget))
+
+        #expect(firstDraft.content.contains("더 간결하게"))
+        #expect(viewModel.completeSending(target: firstDraft.target))
+        #expect(viewModel.phase == .sent)
+        #expect(viewModel.remainingKids.map(\.id) == [2])
+
+        viewModel.continueBriefing()
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.phase == .compose)
+        await viewModel.prepareSelectedDailyBriefing()
+
+        let secondTarget = try #require(viewModel.sendTarget)
+        let secondDraft = try #require(viewModel.messageDraft(for: secondTarget))
+        #expect(firstDraft.recipient != secondDraft.recipient)
+        #expect(viewModel.completeSending(target: secondDraft.target))
+
+        #expect(viewModel.phase == .allDone)
+        #expect(viewModel.remainingKids.isEmpty)
+        #expect(viewModel.sentKidIDs == Set([1, 2]))
+        #expect(viewModel.sendTarget == nil)
+    }
+
+    @Test
+    func doesNotOfferSendingForKidWithoutParent() async {
+        let service = BriefingServiceSpy()
+        let kid = BriefingKidModel(
+            id: 1,
+            name: "김지우",
+            age: 2,
+            recordCount: 1,
+            summary: [],
+            parent: nil,
+            briefing: BriefingMessageModel(id: 5, content: "오늘의 기록")
+        )
+        service.fetchResponse = BriefingModel(
+            date: "2026-12-20",
+            recordedKidNames: [kid.name],
+            kids: [kid]
+        )
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        #expect(viewModel.selectedKidID == 1)
+        #expect(viewModel.sendTarget == nil)
+        #expect(viewModel.remainingKids.map(\.id) == [1])
+    }
+
+    @Test
+    func rejectsConfirmationForDifferentBriefingID() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        let target = try #require(viewModel.sendTarget)
+        let staleTarget = BriefingSendTargetModel(
+            date: target.date,
+            kidID: target.kidID,
+            kidName: target.kidName,
+            briefingID: target.briefingID + 1
+        )
+
+        #expect(viewModel.messageDraft(for: staleTarget) == nil)
+        #expect(viewModel.messageDraft(for: target) != nil)
+    }
+
 }
 
 private final class BriefingServiceSpy {
@@ -1188,7 +1269,7 @@ private final class BriefingServiceSpy {
     let secondFetchGate = BriefingRequestGate()
     let createGate = BriefingRequestGate()
     let updateGate = BriefingRequestGate()
-    
+
     private let mockService = MockBriefingService()
 }
 

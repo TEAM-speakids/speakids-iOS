@@ -6,6 +6,10 @@
 //
 
 enum BriefingMapper {
+    private static let categoryOrder: [CareRecordCategoryModel] = [
+        .feeding, .meal, .sleep, .diaper, .play, .health
+    ]
+
     static func map(_ dto: BriefingResponseDTO) -> BriefingModel {
         BriefingModel(
             date: dto.date,
@@ -44,10 +48,6 @@ enum BriefingMapper {
     private static func map(_ dto: BriefingResponseDTO.Briefing) -> BriefingMessageModel {
         BriefingMessageModel(id: dto.briefingID, content: dto.content)
     }
-
-    private static let categoryOrder: [CareRecordCategoryModel] = [
-        .feeding, .meal, .sleep, .diaper, .play, .health
-    ]
 }
 
 private extension CareRecordCategoryModel {

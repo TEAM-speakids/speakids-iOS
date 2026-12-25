@@ -16,21 +16,21 @@ struct BriefingSendConfirmModalView: View {
     var body: some View {
         VStack(spacing: 0) {
             ProfileCard(childID: target.kidID, name: target.kidName, size: .extraLarge)
-                .padding(.top, 50)
+                .padding(.top, Metric.profileTopPadding)
 
             Text("문자를 전송 할까요?")
                 .typography(.subHeader1)
                 .foregroundStyle(.textBlack)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 27)
+                .padding(.top, Metric.titleTopPadding)
 
             Text("메시지는 저장된 정보의 연락처로 전송돼요")
                 .typography(.caption1)
                 .foregroundStyle(.disabled150)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
+                .padding(.top, Metric.messageTopPadding)
 
-            HStack(spacing: 15) {
+            HStack(spacing: Metric.buttonSpacing) {
                 BriefingModalButtonView(title: "취소", appearance: .secondary) {
                     router.dismissSheet()
                 }
@@ -38,13 +38,25 @@ struct BriefingSendConfirmModalView: View {
                     onConfirm()
                 }
             }
-            .padding(.top, 21)
+            .padding(.top, Metric.buttonTopPadding)
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 15)
-        .frame(maxWidth: 331)
+        .padding(.horizontal, Metric.horizontalPadding)
+        .padding(.bottom, Metric.bottomPadding)
+        .frame(maxWidth: Metric.maxWidth)
         .background(.baseWhite)
-        .clipShape(RoundedRectangle(cornerRadius: 30))
-        .padding(.horizontal, 20)
+        .clipShape(RoundedRectangle(cornerRadius: Metric.cornerRadius))
+        .padding(.horizontal, Metric.horizontalPadding)
     }
+}
+
+private enum Metric {
+    static let profileTopPadding: CGFloat = 50
+    static let titleTopPadding: CGFloat = 27
+    static let messageTopPadding: CGFloat = 4
+    static let buttonSpacing: CGFloat = 15
+    static let buttonTopPadding: CGFloat = 21
+    static let horizontalPadding: CGFloat = 20
+    static let bottomPadding: CGFloat = 15
+    static let maxWidth: CGFloat = 331
+    static let cornerRadius: CGFloat = 30
 }

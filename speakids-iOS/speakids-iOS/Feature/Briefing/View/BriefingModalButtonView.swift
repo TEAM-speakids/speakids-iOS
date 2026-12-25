@@ -12,7 +12,11 @@ struct BriefingModalButtonView: View {
     private let appearance: ButtonAppearance
     private let action: () -> Void
 
-    init(title: String, appearance: ButtonAppearance, action: @escaping () -> Void) {
+    init(
+        title: String,
+        appearance: ButtonAppearance,
+        action: @escaping () -> Void
+    ) {
         self.title = title
         self.appearance = appearance
         self.action = action
@@ -24,11 +28,16 @@ struct BriefingModalButtonView: View {
                 .typography(.subHeader2)
                 .foregroundStyle(appearance == .secondary ? .textBlack : .baseWhite)
                 .frame(maxWidth: .infinity)
-                .frame(height: 45)
+                .frame(height: Metric.height)
                 .background(appearance == .secondary ? .gray100 : .primary400)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .contentShape(RoundedRectangle(cornerRadius: 10))
+                .clipShape(RoundedRectangle(cornerRadius: Metric.cornerRadius))
+                .contentShape(RoundedRectangle(cornerRadius: Metric.cornerRadius))
         }
         .buttonStyle(.plain)
     }
+}
+
+private enum Metric {
+    static let height: CGFloat = 45
+    static let cornerRadius: CGFloat = 10
 }

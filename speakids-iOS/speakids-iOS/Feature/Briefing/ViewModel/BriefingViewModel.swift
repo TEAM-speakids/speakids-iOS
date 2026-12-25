@@ -66,6 +66,7 @@ final class BriefingViewModel {
     }
 
     var isMockPreview: Bool { service.isMock }
+
     var briefingDateText: String {
         guard let date = briefing?.date else { return "" }
         let components = date.split(separator: "-")
@@ -79,9 +80,9 @@ final class BriefingViewModel {
     private var requestedDateString: String?
     private var latestFetchRequestID = 0
     private var mutationRevision = 0
+    private var instructionRevision = 0
     @ObservationIgnored private var activeMutation: Task<Bool, Never>?
     @ObservationIgnored private var activeCreationKey: BriefingPreparationKeyModel?
-    private var instructionRevision = 0
 
     private let service: any BriefingServiceProtocol
 
@@ -124,20 +125,14 @@ final class BriefingViewModel {
         return true
     }
 
-    func markSent(kidID: Int) {
-        guard let briefing,
-              briefing.date == requestedDateString,
-              briefing.kids.contains(where: { $0.id == kidID })
-        else { return }
-
-        sentKidIDs.insert(kidID)
-        if !service.isMock {
-            UserDefaults.standard.set(Array(sentKidIDs), forKey: sentKey(for: briefing.date))
-        }
+    func selectKid(kidID: Int) {
+        guard briefing?.kids.contains(where: { $0.id == kidID }) == true else { return }
+        setSelectedKidID(kidID)
     }
 
-    func isSent(kidID: Int) -> Bool {
-        sentKidIDs.contains(kidID)
+    func selectInitialKid() {
+        setSelectedKidID(remainingKids.first?.id ?? briefing?.kids.first?.id)
+        phase = briefing?.kids.isEmpty == false && remainingKids.isEmpty ? .allDone : .compose
     }
 
     func prepareSelectedDailyBriefing() async {
@@ -204,14 +199,20 @@ final class BriefingViewModel {
         return await mutation.value
     }
 
-    func selectKid(kidID: Int) {
-        guard briefing?.kids.contains(where: { $0.id == kidID }) == true else { return }
-        setSelectedKidID(kidID)
+    func markSent(kidID: Int) {
+        guard let briefing,
+              briefing.date == requestedDateString,
+              briefing.kids.contains(where: { $0.id == kidID })
+        else { return }
+
+        sentKidIDs.insert(kidID)
+        if !service.isMock {
+            UserDefaults.standard.set(Array(sentKidIDs), forKey: sentKey(for: briefing.date))
+        }
     }
 
-    func selectInitialKid() {
-        setSelectedKidID(remainingKids.first?.id ?? briefing?.kids.first?.id)
-        phase = briefing?.kids.isEmpty == false && remainingKids.isEmpty ? .allDone : .compose
+    func isSent(kidID: Int) -> Bool {
+        sentKidIDs.contains(kidID)
     }
 
     func messageDraft(for target: BriefingSendTargetModel) -> BriefingMessageDraftModel? {

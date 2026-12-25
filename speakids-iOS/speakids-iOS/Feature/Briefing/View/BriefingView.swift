@@ -9,13 +9,20 @@ import SwiftUI
 
 struct BriefingView: View {
     @Environment(AppRouter.self) private var router
-    @State private var viewModel: BriefingViewModel
     @Binding private var confirmedTarget: BriefingSendTargetModel?
+    @State private var viewModel: BriefingViewModel
     @State private var messageDraft: BriefingMessageDraftModel?
     @State private var isMessagePresented = false
     @State private var isFirstTextVisible = true
     @State private var isSecondTextVisible = false
     @State private var isStampVisible = false
+
+    private var canComposeMessage: Bool {
+        viewModel.sendTarget != nil
+            && !isMessagePresented
+            && messageDraft == nil
+            && (viewModel.isMockPreview || BriefingMessageComposeView.canSendText)
+    }
 
     init(
         viewModel: BriefingViewModel,
@@ -66,21 +73,12 @@ struct BriefingView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     introductionView
                     profileSelectionView
-                    Rectangle().fill(.gray50).frame(height: 2)
+                    Rectangle()
+                        .fill(.gray50)
+                        .frame(height: Metric.sectionDividerHeight)
                     childDetailsView
                         .background(alignment: .top) {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .baseWhite.opacity(0), location: 0),
-                                    .init(color: .baseWhite.opacity(0), location: 0.2),
-                                    .init(color: .baseGradient, location: 1)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .opacity(0.8)
-                            .frame(height: Metric.gradientHeight)
-                            .offset(y: -Metric.gradientTopOverlap)
+                            childDetailsBackgroundView
                         }
                 }
             }
@@ -96,6 +94,21 @@ struct BriefingView: View {
         }
     }
 
+    private var childDetailsBackgroundView: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .baseWhite.opacity(0), location: 0),
+                .init(color: .baseWhite.opacity(0), location: Metric.gradientStartLocation),
+                .init(color: .baseGradient, location: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .opacity(Metric.gradientOpacity)
+        .frame(height: Metric.gradientHeight)
+        .offset(y: -Metric.gradientTopOverlap)
+    }
+
     private var headerView: some View {
         NavigationHeader(title: "브리핑 작성", style: .bar) {
             router.selectTab(.home)
@@ -103,7 +116,7 @@ struct BriefingView: View {
     }
 
     private var introductionView: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Metric.introductionSpacing) {
             Text(viewModel.briefingDateText)
                 .typography(.caption1)
             Text("돌봄 기록을 마무리해요")
@@ -114,14 +127,14 @@ struct BriefingView: View {
                 .skeleton(!viewModel.hasFetched)
         }
         .foregroundStyle(.textBlack)
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 18)
+        .padding(.horizontal, Metric.horizontalPadding)
+        .padding(.top, Metric.introductionTopPadding)
+        .padding(.bottom, Metric.introductionBottomPadding)
     }
 
     private var profileSelectionView: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: Metric.profileSpacing) {
                 if viewModel.hasFetched {
                     ForEach(viewModel.briefing?.kids ?? []) { kid in
                         Button {
@@ -145,23 +158,23 @@ struct BriefingView: View {
                     }
                 }
             }
-            .padding(.horizontal, 21)
+            .padding(.horizontal, Metric.profileHorizontalPadding)
         }
-        .padding(.bottom, 20)
+        .padding(.bottom, Metric.profileBottomPadding)
     }
 
     @ViewBuilder
     private var childDetailsView: some View {
         if let kid = viewModel.selectedKid {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 20) {
+                HStack(spacing: Metric.detailsProfileSpacing) {
                     BriefingCompletedProfileView(
                         kid: kid,
                         size: .large,
                         isCompleted: viewModel.isSent(kidID: kid.id)
                     )
 
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: Metric.detailsTextSpacing) {
                         (Text(kid.name).font(Typography.body4.font)
                             + Text(" 만\(kid.age)세").font(Typography.body5.font))
                         Text("오늘 기록 \(kid.recordCount)건 완료")
@@ -169,16 +182,16 @@ struct BriefingView: View {
                     }
                     .foregroundStyle(.textBlack)
                 }
-                .padding(.bottom, 29)
+                .padding(.bottom, Metric.detailsProfileBottomPadding)
 
                 summaryView(kid)
-                    .padding(.bottom, 38)
+                    .padding(.bottom, Metric.summaryBottomPadding)
 
                 refinementView(kid)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 25)
-            .padding(.bottom, 30)
+            .padding(.horizontal, Metric.horizontalPadding)
+            .padding(.top, Metric.detailsTopPadding)
+            .padding(.bottom, Metric.detailsBottomPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if !viewModel.hasFetched {
             childDetailsSkeletonView
@@ -187,7 +200,7 @@ struct BriefingView: View {
 
     private var childDetailsSkeletonView: some View {
         VStack(alignment: .leading, spacing: Metric.skeletonSectionSpacing) {
-            HStack(spacing: 20) {
+            HStack(spacing: Metric.detailsProfileSpacing) {
                 SkeletonBox(
                     width: ProfileCardSize.large.length,
                     height: ProfileCardSize.large.length,
@@ -207,16 +220,18 @@ struct BriefingView: View {
                 }
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 25)
-        .padding(.bottom, 30)
+        .padding(.horizontal, Metric.horizontalPadding)
+        .padding(.top, Metric.detailsTopPadding)
+        .padding(.bottom, Metric.detailsBottomPadding)
     }
 
     private func summaryView(_ kid: BriefingKidModel) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(kid.summaryRows.indices, id: \.self) { index in
-                HStack(spacing: 10) {
-                    ForEach(kid.summaryRows[index], id: \.category) { item in
+        let rows = kid.summaryRows
+
+        return VStack(alignment: .leading, spacing: Metric.summarySpacing) {
+            ForEach(rows.indices, id: \.self) { index in
+                HStack(spacing: Metric.summarySpacing) {
+                    ForEach(rows[index], id: \.category) { item in
                         CategorySummaryChip(category: item.category, summary: "\(item.count)회")
                     }
                 }
@@ -225,53 +240,58 @@ struct BriefingView: View {
     }
 
     private func refinementView(_ kid: BriefingKidModel) -> some View {
-        @Bindable var viewModel = viewModel
-
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Metric.refinementTitleSpacing) {
             Text("내용 다듬기")
                 .typography(.subHeader1)
                 .foregroundStyle(.textBlack)
 
             if let message = kid.briefing {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: Metric.refinementContentSpacing) {
                     Text(kid.briefingContent ?? message.content)
                         .typography(.body5)
                         .foregroundStyle(.textBlack)
 
-                    HStack(spacing: 8) {
-                        TextField(
-                            "수정하고 싶은 방향을 알려주세요",
-                            text: $viewModel.instruction
-                        )
-                            .font(Typography.body5.font)
-                            .submitLabel(.done)
-
-                        Button("수정") {
-                            Task {
-                                await viewModel.refineSelectedBriefing()
-                            }
-                        }
-                        .typography(.body4)
-                        .foregroundStyle(.baseWhite)
-                        .padding(.horizontal, 12)
-                        .frame(height: 31)
-                        .background(.primary400)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .disabled(!viewModel.canRefine)
-                    }
-                    .padding(7)
-                    .background(.gray50)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    refinementInputView
                 }
-                .padding(15)
+                .padding(Metric.refinementCardPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.baseWhite)
-                .clipShape(RoundedRectangle(cornerRadius: 15))
+                .clipShape(RoundedRectangle(cornerRadius: Metric.refinementCardCornerRadius))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 15).stroke(.gray300, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Metric.refinementCardCornerRadius)
+                        .stroke(.gray300, lineWidth: Metric.refinementBorderWidth)
                 }
             }
         }
+    }
+
+    private var refinementInputView: some View {
+        @Bindable var viewModel = viewModel
+
+        return HStack(spacing: Metric.refinementInputSpacing) {
+            TextField(
+                "수정하고 싶은 방향을 알려주세요",
+                text: $viewModel.instruction
+            )
+            .font(Typography.body5.font)
+            .submitLabel(.done)
+
+            Button("수정") {
+                Task {
+                    await viewModel.refineSelectedBriefing()
+                }
+            }
+            .typography(.body4)
+            .foregroundStyle(.baseWhite)
+            .padding(.horizontal, Metric.refinementButtonHorizontalPadding)
+            .frame(height: Metric.refinementButtonHeight)
+            .background(.primary400)
+            .clipShape(RoundedRectangle(cornerRadius: Metric.refinementInputCornerRadius))
+            .disabled(!viewModel.canRefine)
+        }
+        .padding(Metric.refinementInputPadding)
+        .background(.gray50)
+        .clipShape(RoundedRectangle(cornerRadius: Metric.refinementInputCornerRadius))
     }
 
     private var sentView: some View {
@@ -279,38 +299,9 @@ struct BriefingView: View {
             Spacer()
 
             if let lastSentKid = viewModel.lastSentKid {
-                HStack(spacing: 9) {
-                    BriefingCompletedProfileView(
-                        kid: lastSentKid,
-                        size: .extraLarge,
-                        isCompleted: isStampVisible,
-                        stampScale: isStampVisible ? 1 : 0.1
-                    )
-
-                    ForEach(viewModel.remainingKids.prefix(3)) { kid in
-                        ProfileCard(childID: kid.id, name: kid.name, size: .medium)
-                    }
-                }
-
-                VStack(spacing: 4) {
-                    if isFirstTextVisible {
-                        Text("\(lastSentKid.name.dropFirst())이의 부모님에게")
-                            .typography(.header2)
-                            .transition(.move(edge: .leading).combined(with: .opacity))
-                    }
-
-                    VStack(spacing: 3) {
-                        Text("전송을 완료했어요")
-                            .typography(.header2)
-                            .foregroundStyle(.primary400)
-                        Text("이어서 브리핑을 작성해볼까요?")
-                            .typography(.header3)
-                    }
-                    .offset(y: isSecondTextVisible ? 0 : 50)
-                    .opacity(isSecondTextVisible ? 1 : 0)
-                }
-                .foregroundStyle(.textBlack)
-                .padding(.top, 48)
+                sentProfilesView(lastSentKid)
+                sentMessageView(lastSentKid)
+                    .padding(.top, Metric.completionMessageTopPadding)
             }
 
             Spacer()
@@ -321,22 +312,58 @@ struct BriefingView: View {
         }
     }
 
+    private func sentProfilesView(_ kid: BriefingKidModel) -> some View {
+        HStack(spacing: Metric.sentProfileSpacing) {
+            BriefingCompletedProfileView(
+                kid: kid,
+                size: .extraLarge,
+                isCompleted: isStampVisible,
+                stampScale: isStampVisible ? 1 : Metric.initialStampScale
+            )
+
+            ForEach(viewModel.remainingKids.prefix(Metric.remainingProfileLimit)) { kid in
+                ProfileCard(childID: kid.id, name: kid.name, size: .medium)
+            }
+        }
+    }
+
+    private func sentMessageView(_ kid: BriefingKidModel) -> some View {
+        VStack(spacing: Metric.sentMessageSpacing) {
+            if isFirstTextVisible {
+                Text("\(kid.name.dropFirst())이의 부모님에게")
+                    .typography(.header2)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+
+            VStack(spacing: Metric.sentMessageLineSpacing) {
+                Text("전송을 완료했어요")
+                    .typography(.header2)
+                    .foregroundStyle(.primary400)
+                Text("이어서 브리핑을 작성해볼까요?")
+                    .typography(.header3)
+            }
+            .offset(y: isSecondTextVisible ? 0 : Metric.sentMessageInitialOffset)
+            .opacity(isSecondTextVisible ? 1 : 0)
+        }
+        .foregroundStyle(.textBlack)
+    }
+
     private var allDoneView: some View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
                 Spacer()
 
                 carouselView
-                    .frame(height: 85)
+                    .frame(height: Metric.carouselProfileSize)
 
                 Text("오늘의 브리핑 완료!")
                     .typography(.header2)
                     .foregroundStyle(.primary400)
-                    .padding(.top, 48)
+                    .padding(.top, Metric.completionMessageTopPadding)
                 Text("아이들과 함께하느라 수고 많으셨어요")
                     .typography(.header3)
                     .foregroundStyle(.textBlack)
-                    .padding(.top, 4)
+                    .padding(.top, Metric.sentMessageSpacing)
 
                 Spacer()
 
@@ -350,25 +377,29 @@ struct BriefingView: View {
 
     private var carouselView: some View {
         GeometryReader { geometry in
-            TimelineView(.periodic(from: .now, by: 1.0 / 30.0)) { timeline in
+            TimelineView(.periodic(from: .now, by: Metric.carouselInterval)) { timeline in
                 let kids = viewModel.briefing?.kids ?? []
-                let cycleWidth = CGFloat(kids.count) * 99
+                let itemWidth = Metric.carouselProfileSize + Metric.carouselSpacing
+                let cycleWidth = CGFloat(kids.count) * itemWidth
                 let elapsed = timeline.date.timeIntervalSinceReferenceDate
                 let offset = cycleWidth > 0
-                    ? CGFloat(elapsed * 30).truncatingRemainder(dividingBy: cycleWidth)
+                    ? CGFloat(elapsed * Metric.carouselSpeed).truncatingRemainder(dividingBy: cycleWidth)
                     : 0
 
-                HStack(spacing: 14) {
-                    ForEach(0..<7, id: \.self) { repetition in
+                HStack(spacing: Metric.carouselSpacing) {
+                    ForEach(0..<Metric.carouselRepetitions, id: \.self) { repetition in
                         ForEach(kids) { kid in
                             BriefingCompletedProfileView(
                                 kid: kid,
                                 size: .extraLarge,
                                 isCompleted: viewModel.isSent(kidID: kid.id)
                             )
-                                .scaleEffect(85.0 / 90.0)
-                                .frame(width: 85, height: 85)
-                                .id("\(repetition)-\(kid.id)")
+                            .scaleEffect(Metric.carouselProfileSize / ProfileCardSize.extraLarge.length)
+                            .frame(
+                                width: Metric.carouselProfileSize,
+                                height: Metric.carouselProfileSize
+                            )
+                            .id("\(repetition)-\(kid.id)")
                         }
                     }
                 }
@@ -377,13 +408,6 @@ struct BriefingView: View {
                 .clipped()
             }
         }
-    }
-
-    private var canComposeMessage: Bool {
-        viewModel.sendTarget != nil
-            && !isMessagePresented
-            && messageDraft == nil
-            && (viewModel.isMockPreview || BriefingMessageComposeView.canSendText)
     }
 
     private func beginMessage(for target: BriefingSendTargetModel) {
@@ -414,12 +438,14 @@ struct BriefingView: View {
         isStampVisible = false
 
         Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            withAnimation(.easeInOut(duration: 0.35)) {
+            try? await Task.sleep(for: Metric.firstMessageDelay)
+            withAnimation(.easeInOut(duration: Metric.firstMessageAnimationDuration)) {
                 isFirstTextVisible = false
             }
-            try? await Task.sleep(for: .milliseconds(300))
-            withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) {
+            try? await Task.sleep(for: Metric.stampDelay)
+            withAnimation(
+                .spring(response: Metric.stampSpringResponse, dampingFraction: Metric.stampDamping)
+            ) {
                 isSecondTextVisible = true
                 isStampVisible = true
             }
@@ -428,8 +454,59 @@ struct BriefingView: View {
 }
 
 private enum Metric {
+    static let horizontalPadding: CGFloat = 24
+    static let sectionDividerHeight: CGFloat = 2
+
+    static let introductionSpacing: CGFloat = 5
+    static let introductionTopPadding: CGFloat = 24
+    static let introductionBottomPadding: CGFloat = 18
+    static let profileSpacing: CGFloat = 8
+    static let profileHorizontalPadding: CGFloat = 21
+    static let profileBottomPadding: CGFloat = 20
+
+    static let gradientStartLocation: CGFloat = 0.2
+    static let gradientOpacity: Double = 0.8
     static let gradientHeight: CGFloat = 722
     static let gradientTopOverlap: CGFloat = 31
+
+    static let detailsProfileSpacing: CGFloat = 20
+    static let detailsTextSpacing: CGFloat = 3
+    static let detailsProfileBottomPadding: CGFloat = 29
+    static let detailsTopPadding: CGFloat = 25
+    static let detailsBottomPadding: CGFloat = 30
+    static let summarySpacing: CGFloat = 10
+    static let summaryBottomPadding: CGFloat = 38
+
+    static let refinementTitleSpacing: CGFloat = 10
+    static let refinementContentSpacing: CGFloat = 20
+    static let refinementInputSpacing: CGFloat = 8
+    static let refinementInputPadding: CGFloat = 7
+    static let refinementButtonHorizontalPadding: CGFloat = 12
+    static let refinementButtonHeight: CGFloat = 31
+    static let refinementInputCornerRadius: CGFloat = 10
+    static let refinementCardPadding: CGFloat = 15
+    static let refinementCardCornerRadius: CGFloat = 15
+    static let refinementBorderWidth: CGFloat = 1
+
+    static let sentProfileSpacing: CGFloat = 9
+    static let initialStampScale: CGFloat = 0.1
+    static let remainingProfileLimit = 3
+    static let sentMessageSpacing: CGFloat = 4
+    static let sentMessageLineSpacing: CGFloat = 3
+    static let sentMessageInitialOffset: CGFloat = 50
+    static let completionMessageTopPadding: CGFloat = 48
+    static let firstMessageDelay: Duration = .milliseconds(350)
+    static let firstMessageAnimationDuration: Double = 0.35
+    static let stampDelay: Duration = .milliseconds(300)
+    static let stampSpringResponse: Double = 0.5
+    static let stampDamping: Double = 0.6
+
+    static let carouselProfileSize: CGFloat = 85
+    static let carouselSpacing: CGFloat = 14
+    static let carouselInterval: TimeInterval = 1.0 / 30.0
+    static let carouselSpeed: Double = 30
+    static let carouselRepetitions = 7
+
     static let skeletonProfileCount = 4
     static let skeletonSectionSpacing: CGFloat = 29
     static let skeletonLineSpacing: CGFloat = 10

@@ -30,6 +30,24 @@ final class BriefingViewModel {
             && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    var sendTarget: BriefingSendTargetModel? {
+        guard phase == .compose,
+              let date = briefing?.date,
+              let kid = selectedKid,
+              let message = kid.briefing,
+              kid.parent != nil,
+              !isSent(kidID: kid.id),
+              refiningBriefingID != message.id
+        else { return nil }
+
+        return BriefingSendTargetModel(
+            date: date,
+            kidID: kid.id,
+            kidName: kid.name,
+            briefingID: message.id
+        )
+    }
+
     var preparationKey: BriefingPreparationKeyModel? {
         guard let date = briefing?.date, let selectedKidID else { return nil }
         return BriefingPreparationKeyModel(date: date, kidID: selectedKidID)
@@ -194,6 +212,25 @@ final class BriefingViewModel {
     func selectInitialKid() {
         setSelectedKidID(remainingKids.first?.id ?? briefing?.kids.first?.id)
         phase = briefing?.kids.isEmpty == false && remainingKids.isEmpty ? .allDone : .compose
+    }
+
+    func messageDraft(for target: BriefingSendTargetModel) -> BriefingMessageDraftModel? {
+        guard sendTarget == target,
+              let kid = selectedKid,
+              let parent = kid.parent,
+              let message = kid.briefing
+        else { return nil }
+
+        return BriefingMessageDraftModel(
+            target: target,
+            recipient: parent.phone,
+            content: kid.briefingContent ?? message.content
+        )
+    }
+
+    func completeSending(target: BriefingSendTargetModel) -> Bool {
+        guard briefing?.date == target.date else { return false }
+        return completeSending(kidID: target.kidID)
     }
 
     func completeSending(kidID: Int) -> Bool {

@@ -48,6 +48,19 @@ struct BriefingMessageModel {
     let content: String
 }
 
+struct BriefingSendTargetModel: Equatable {
+    let date: String
+    let kidID: Int
+    let kidName: String
+    let briefingID: Int
+}
+
+struct BriefingMessageDraftModel {
+    let target: BriefingSendTargetModel
+    let recipient: String
+    let content: String
+}
+
 struct BriefingPreparationKeyModel: Equatable {
     let date: String
     let kidID: Int

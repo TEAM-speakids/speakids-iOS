@@ -10,14 +10,19 @@ import SwiftUI
 struct BriefingView: View {
     @Environment(AppRouter.self) private var router
     @State private var viewModel: BriefingViewModel
-    @State private var isConfirming = false
+    @Binding private var confirmedTarget: BriefingSendTargetModel?
+    @State private var messageDraft: BriefingMessageDraftModel?
     @State private var isMessagePresented = false
     @State private var isFirstTextVisible = true
     @State private var isSecondTextVisible = false
     @State private var isStampVisible = false
 
-    init(viewModel: BriefingViewModel) {
+    init(
+        viewModel: BriefingViewModel,
+        confirmedTarget: Binding<BriefingSendTargetModel?>
+    ) {
         _viewModel = State(initialValue: viewModel)
+        _confirmedTarget = confirmedTarget
     }
 
     var body: some View {
@@ -34,20 +39,22 @@ struct BriefingView: View {
             guard await viewModel.fetchDailyBriefings(), !Task.isCancelled else { return }
             viewModel.selectInitialKid()
         }
-        .sheet(isPresented: $isMessagePresented) {
-            if let selectedKid = viewModel.selectedKid,
-               let parent = selectedKid.parent,
-               let message = selectedKid.briefing {
+        .sheet(isPresented: $isMessagePresented, onDismiss: { messageDraft = nil }) {
+            if let draft = messageDraft {
                 BriefingMessageComposeView(
                     isPresented: $isMessagePresented,
-                    recipient: parent.phone,
-                    content: selectedKid.briefingContent ?? message.content,
-                    onFinish: handleMessageResult
+                    recipient: draft.recipient,
+                    content: draft.content,
+                    onFinish: { result in
+                        handleMessageResult(result, target: draft.target)
+                    }
                 )
             }
         }
-        .overlay {
-            if isConfirming { confirmationView }
+        .onChange(of: confirmedTarget) { _, target in
+            guard let target else { return }
+            confirmedTarget = nil
+            beginMessage(for: target)
         }
     }
 
@@ -80,7 +87,8 @@ struct BriefingView: View {
             .scrollDismissesKeyboard(.interactively)
 
             BriefingBottomButtonView(title: "문자 발송하기", isEnabled: canComposeMessage) {
-                isConfirming = true
+                guard let target = viewModel.sendTarget else { return }
+                router.presentSheet(.briefingSendConfirm(target: target))
             }
         }
         .task(id: viewModel.preparationKey) {
@@ -266,51 +274,6 @@ struct BriefingView: View {
         }
     }
 
-    private var confirmationView: some View {
-        ZStack {
-            Color.baseBlack.opacity(0.6).ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                if let selectedKid = viewModel.selectedKid {
-                    ProfileCard(childID: selectedKid.id, name: selectedKid.name, size: .extraLarge)
-                        .padding(.top, 50)
-                }
-
-                Text("문자를 전송 할까요?")
-                    .typography(.subHeader1)
-                    .foregroundStyle(.textBlack)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 27)
-
-                Text("메시지는 저장된 정보의 연락처로 전송돼요")
-                    .typography(.caption1)
-                    .foregroundStyle(.disabled150)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 4)
-
-                HStack(spacing: 15) {
-                    BriefingModalButtonView(title: "취소", appearance: .secondary) {
-                        isConfirming = false
-                    }
-                    BriefingModalButtonView(title: "전송", appearance: .primary) {
-                        isConfirming = false
-                        if viewModel.isMockPreview {
-                            handleMessageResult(.sent)
-                        } else {
-                            isMessagePresented = true
-                        }
-                    }
-                }
-                .padding(.top, 21)
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 15)
-            .frame(width: 331)
-            .background(.baseWhite)
-            .clipShape(RoundedRectangle(cornerRadius: 30))
-        }
-    }
-
     private var sentView: some View {
         VStack {
             Spacer()
@@ -417,17 +380,32 @@ struct BriefingView: View {
     }
 
     private var canComposeMessage: Bool {
-        guard let selectedKid = viewModel.selectedKid else { return false }
-        return selectedKid.briefing != nil
-            && selectedKid.parent != nil
-            && !viewModel.isSent(kidID: selectedKid.id)
+        viewModel.sendTarget != nil
+            && !isMessagePresented
+            && messageDraft == nil
             && (viewModel.isMockPreview || BriefingMessageComposeView.canSendText)
     }
 
-    private func handleMessageResult(_ result: BriefingMessageComposeResult) {
+    private func beginMessage(for target: BriefingSendTargetModel) {
+        guard router.selectedTab == .briefing,
+              canComposeMessage,
+              let draft = viewModel.messageDraft(for: target)
+        else { return }
+
+        if viewModel.isMockPreview {
+            handleMessageResult(.sent, target: draft.target)
+        } else {
+            messageDraft = draft
+            isMessagePresented = true
+        }
+    }
+
+    private func handleMessageResult(
+        _ result: BriefingMessageComposeResult,
+        target: BriefingSendTargetModel
+    ) {
         guard case .sent = result,
-              let selectedKidID = viewModel.selectedKidID,
-              viewModel.completeSending(kidID: selectedKidID),
+              viewModel.completeSending(target: target),
               viewModel.phase == .sent
         else { return }
 

@@ -1049,6 +1049,124 @@ struct BriefingViewModelTests {
         #expect(viewModel.briefing?.date == nextDate)
     }
 
+    @Test
+    func createsDraftForConfirmedKid() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        let target = try #require(viewModel.sendTarget)
+        let draft = try #require(viewModel.messageDraft(for: target))
+
+        #expect(target.kidID == 1)
+        #expect(target.kidName == "김지우")
+        #expect(target.briefingID == 5)
+        #expect(draft.target == target)
+        #expect(draft.recipient == viewModel.selectedKid?.parent?.phone)
+        #expect(draft.content == viewModel.selectedKid?.briefingContent)
+    }
+
+    @Test
+    func doesNotConfirmKidWithoutBriefingOrAfterSending() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        let target = try #require(viewModel.sendTarget)
+        viewModel.markSent(kidID: 1)
+        #expect(viewModel.sendTarget == nil)
+        #expect(viewModel.messageDraft(for: target) == nil)
+
+        viewModel.selectKid(kidID: 2)
+        #expect(viewModel.sendTarget == nil)
+    }
+
+    @Test
+    func rejectsConfirmationWhenSelectedKidChanges() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+        await viewModel.fetchDailyBriefings()
+        await viewModel.prepareDailyBriefing(kidID: 2)
+        viewModel.selectInitialKid()
+        let firstTarget = try #require(viewModel.sendTarget)
+
+        viewModel.selectKid(kidID: 2)
+        let secondTarget = try #require(viewModel.sendTarget)
+
+        #expect(firstTarget.kidID != secondTarget.kidID)
+        #expect(viewModel.messageDraft(for: firstTarget) == nil)
+        #expect(viewModel.messageDraft(for: secondTarget) != nil)
+    }
+
+    @Test
+    func completesSendingForDraftKidRatherThanCurrentSelection() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+        await viewModel.fetchDailyBriefings()
+        await viewModel.prepareDailyBriefing(kidID: 2)
+        viewModel.selectInitialKid()
+        let target = try #require(viewModel.sendTarget)
+        let draft = try #require(viewModel.messageDraft(for: target))
+
+        viewModel.selectKid(kidID: 2)
+        let isCompleted = viewModel.completeSending(target: draft.target)
+
+        #expect(isCompleted)
+        #expect(viewModel.isSent(kidID: 1))
+        #expect(!viewModel.isSent(kidID: 2))
+        #expect(viewModel.lastSentKidID == 1)
+    }
+
+    @Test
+    func rejectsConfirmationAndCompletionForPreviousDate() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        let target = try #require(viewModel.sendTarget)
+        let original = try #require(viewModel.briefing)
+        let nextDate = original.date == "2026-12-20" ? "2026-12-21" : "2026-12-20"
+        service.fetchResponse = BriefingModel(
+            date: nextDate,
+            recordedKidNames: original.recordedKidNames,
+            kids: original.kids
+        )
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        #expect(viewModel.messageDraft(for: target) == nil)
+        #expect(!viewModel.completeSending(target: target))
+        #expect(viewModel.sentKidIDs.isEmpty)
+    }
+
+    @Test
+    func doesNotConfirmBriefingDuringRefinement() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        let target = try #require(viewModel.sendTarget)
+        viewModel.instruction = "더 간결하게"
+        service.shouldSuspendUpdate = true
+
+        let task = Task {
+            defer { service.updateGate.finishAttempt() }
+            await viewModel.refineSelectedBriefing()
+        }
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("수정 요청이 중단되지 않았습니다.")
+            await task.value
+            return
+        }
+
+        #expect(viewModel.sendTarget == nil)
+        #expect(viewModel.messageDraft(for: target) == nil)
+
+        service.updateGate.resume()
+        await task.value
+
+        #expect(viewModel.sendTarget != nil)
+    }
+
 }
 
 private final class BriefingServiceSpy {

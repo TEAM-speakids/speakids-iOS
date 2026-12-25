@@ -8,12 +8,13 @@
 enum AppSheet: Equatable {
     case voiceInput(teacherName: String)
     case childDelete(child: ChildModel)
+    case briefingSendConfirm(target: BriefingSendTargetModel)
 
     var isCentered: Bool {
         switch self {
         case .voiceInput:
             return false
-        case .childDelete:
+        case .childDelete, .briefingSendConfirm:
             return true
         }
     }

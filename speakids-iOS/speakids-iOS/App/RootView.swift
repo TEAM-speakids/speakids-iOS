@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(AppDependency.self) private var dependency
     @State private var sheetDragOffset: CGFloat = 0
     @State private var voiceInputViewModel: VoiceInputViewModel?
+    @State private var confirmedBriefingTarget: BriefingSendTargetModel?
 
     var body: some View {
         @Bindable var router = router
@@ -35,6 +36,13 @@ struct RootView: View {
             .easeOut(duration: Metric.sheetAnimationDuration),
             value: router.presentedSheet
         )
+        .onChange(of: router.selectedTab) { _, tab in
+            guard tab != .briefing else { return }
+            confirmedBriefingTarget = nil
+            if case .briefingSendConfirm? = router.presentedSheet {
+                router.dismissSheet()
+            }
+        }
         .task {
             if AppPreviewConfiguration.isBriefingEnabled {
                 router.selectTab(.briefing)
@@ -105,7 +113,10 @@ struct RootView: View {
         case .home:
             HomeView(viewModel: HomeViewModel(service: dependency.homeService))
         case .briefing:
-            BriefingView(viewModel: BriefingViewModel(service: dependency.briefingService))
+            BriefingView(
+                viewModel: BriefingViewModel(service: dependency.briefingService),
+                confirmedTarget: $confirmedBriefingTarget
+            )
         case .childList:
             ChildListView(viewModel: ChildListViewModel(service: dependency.childService))
         }
@@ -189,6 +200,14 @@ struct RootView: View {
                     service: dependency.childService
                 )
             )
+        case .briefingSendConfirm(let target):
+            BriefingSendConfirmModalView(target: target) {
+                guard router.selectedTab == .briefing,
+                      router.presentedSheet == .briefingSendConfirm(target: target)
+                else { return }
+                router.dismissSheet()
+                confirmedBriefingTarget = target
+            }
         }
     }
 

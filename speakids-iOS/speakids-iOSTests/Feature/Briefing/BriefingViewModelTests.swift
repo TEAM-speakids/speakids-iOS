@@ -335,6 +335,82 @@ struct BriefingViewModelTests {
         #expect(viewModel.generatingKidID == nil)
         #expect(viewModel.refiningBriefingID == nil)
     }
+
+    @Test
+    func selectsFirstUnsentKidInitially() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.markSent(kidID: 1)
+        viewModel.selectInitialKid()
+
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.selectedKid?.id == 2)
+    }
+
+    @Test
+    func selectsRequestedKid() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        #expect(viewModel.selectedKidID == 1)
+
+        viewModel.selectKid(kidID: 2)
+
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.selectedKid?.id == 2)
+    }
+
+    @Test
+    func ignoresUnknownKidSelection() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectKid(kidID: 1)
+        viewModel.selectKid(kidID: 999)
+
+        #expect(viewModel.selectedKidID == 1)
+        #expect(viewModel.selectedKid?.id == 1)
+    }
+
+    @Test
+    func excludesSentKidsFromRemainingKids() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        #expect(viewModel.remainingKids.map(\.id) == [1, 2])
+
+        viewModel.markSent(kidID: 1)
+
+        #expect(viewModel.remainingKids.map(\.id) == [2])
+    }
+
+    @Test
+    func selectsFirstKidWhenAllKidsAreSent() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.markSent(kidID: 1)
+        viewModel.markSent(kidID: 2)
+        viewModel.selectInitialKid()
+
+        #expect(viewModel.remainingKids.isEmpty)
+        #expect(viewModel.selectedKidID == 1)
+        #expect(viewModel.selectedKid?.id == 1)
+    }
+
+    @Test
+    func leavesSelectionEmptyBeforeFetch() {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        viewModel.selectKid(kidID: 1)
+        viewModel.selectInitialKid()
+
+        #expect(viewModel.selectedKidID == nil)
+        #expect(viewModel.selectedKid == nil)
+        #expect(viewModel.remainingKids.isEmpty)
+    }
 }
 
 private final class BriefingServiceSpy {

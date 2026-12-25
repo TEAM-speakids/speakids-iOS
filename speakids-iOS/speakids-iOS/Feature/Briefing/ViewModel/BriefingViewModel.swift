@@ -15,6 +15,15 @@ final class BriefingViewModel {
     private(set) var generatingKidID: Int?
     private(set) var refiningBriefingID: Int?
     private(set) var sentKidIDs: Set<Int> = []
+    private(set) var selectedKidID: Int?
+
+    var selectedKid: BriefingKidModel? {
+        briefing?.kids.first(where: { $0.id == selectedKidID })
+    }
+
+    var remainingKids: [BriefingKidModel] {
+        briefing?.kids.filter { !isSent(kidID: $0.id) } ?? []
+    }
 
     var isMockPreview: Bool { service.isMock }
     var briefingDateText: String {
@@ -78,30 +87,6 @@ final class BriefingViewModel {
         await createDailyBriefing(kidID: kidID)
     }
 
-    private func createDailyBriefing(kidID: Int) async {
-        guard generatingKidID == nil, refiningBriefingID == nil else { return }
-        guard let dateString = requestedDateString,
-              briefing?.date == dateString,
-              briefing?.kids.contains(where: { $0.id == kidID }) == true
-        else { return }
-
-        generatingKidID = kidID
-        defer { generatingKidID = nil }
-
-        guard let message = try? await service.createDailyBriefing(
-            kidID: kidID,
-            date: dateString
-        ) else { return }
-        guard requestedDateString == dateString,
-              var briefing,
-              briefing.date == dateString,
-              let index = briefing.kids.firstIndex(where: { $0.id == kidID })
-        else { return }
-        latestFetchRequestID += 1
-        briefing.kids[index].briefing = message
-        self.briefing = briefing
-    }
-
     func updateDailyBriefing(briefingID: Int, instruction: String) async {
         guard generatingKidID == nil, refiningBriefingID == nil else { return }
         guard !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -122,6 +107,39 @@ final class BriefingViewModel {
               var briefing = self.briefing,
               briefing.date == requestedDateString,
               let index = briefing.kids.firstIndex(where: { $0.briefing?.id == message.id })
+        else { return }
+        latestFetchRequestID += 1
+        briefing.kids[index].briefing = message
+        self.briefing = briefing
+    }
+
+    func selectKid(kidID: Int) {
+        guard briefing?.kids.contains(where: { $0.id == kidID }) == true else { return }
+        selectedKidID = kidID
+    }
+
+    func selectInitialKid() {
+        selectedKidID = remainingKids.first?.id ?? briefing?.kids.first?.id
+    }
+
+    private func createDailyBriefing(kidID: Int) async {
+        guard generatingKidID == nil, refiningBriefingID == nil else { return }
+        guard let dateString = requestedDateString,
+              briefing?.date == dateString,
+              briefing?.kids.contains(where: { $0.id == kidID }) == true
+        else { return }
+
+        generatingKidID = kidID
+        defer { generatingKidID = nil }
+
+        guard let message = try? await service.createDailyBriefing(
+            kidID: kidID,
+            date: dateString
+        ) else { return }
+        guard requestedDateString == dateString,
+              var briefing,
+              briefing.date == dateString,
+              let index = briefing.kids.firstIndex(where: { $0.id == kidID })
         else { return }
         latestFetchRequestID += 1
         briefing.kids[index].briefing = message

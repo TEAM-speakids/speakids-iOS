@@ -18,6 +18,8 @@ struct BriefingViewModelTests {
 
         #expect(viewModel.briefing == nil)
         #expect(viewModel.hasFetched == false)
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.lastSentKidID == nil)
         #expect(viewModel.generatingKidID == nil)
         #expect(viewModel.refiningBriefingID == nil)
         #expect(viewModel.sentKidIDs.isEmpty)
@@ -398,6 +400,7 @@ struct BriefingViewModelTests {
         #expect(viewModel.remainingKids.isEmpty)
         #expect(viewModel.selectedKidID == 1)
         #expect(viewModel.selectedKid?.id == 1)
+        #expect(viewModel.phase == .allDone)
     }
 
     @Test
@@ -411,10 +414,116 @@ struct BriefingViewModelTests {
         #expect(viewModel.selectedKid == nil)
         #expect(viewModel.remainingKids.isEmpty)
     }
+
+    @Test
+    func transitionsToSentAfterSending() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        let isCompleted = viewModel.completeSending(kidID: 1)
+
+        #expect(isCompleted)
+        #expect(viewModel.phase == .sent)
+        #expect(viewModel.lastSentKidID == 1)
+        #expect(viewModel.lastSentKid?.id == 1)
+        #expect(viewModel.remainingKids.map(\.id) == [2])
+    }
+
+    @Test
+    func transitionsToAllDoneAfterLastKid() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        #expect(viewModel.completeSending(kidID: 1))
+        viewModel.continueBriefing()
+        await viewModel.prepareDailyBriefing(kidID: 2)
+
+        let isCompleted = viewModel.completeSending(kidID: 2)
+
+        #expect(isCompleted)
+        #expect(viewModel.phase == .allDone)
+        #expect(viewModel.lastSentKidID == 2)
+        #expect(viewModel.remainingKids.isEmpty)
+
+        viewModel.continueBriefing()
+        #expect(viewModel.phase == .allDone)
+    }
+
+    @Test
+    func selectsNextKidWhenContinuing() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        #expect(viewModel.completeSending(kidID: 1))
+
+        viewModel.continueBriefing()
+
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.selectedKid?.id == 2)
+    }
+
+    @Test
+    func doesNotCompleteWhenKidsAreEmpty() async throws {
+        let service = BriefingServiceSpy()
+        service.fetchResponse = BriefingModel(
+            date: "2026-12-20",
+            recordedKidNames: [],
+            kids: []
+        )
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        let briefing = try #require(viewModel.briefing)
+        #expect(briefing.kids.isEmpty)
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.selectedKidID == nil)
+    }
+
+    @Test
+    func ignoresDuplicateSendCompletion() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        #expect(viewModel.completeSending(kidID: 1))
+        viewModel.continueBriefing()
+
+        let isCompleted = viewModel.completeSending(kidID: 1)
+
+        #expect(!isCompleted)
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.lastSentKidID == 1)
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.remainingKids.map(\.id) == [2])
+    }
+
+    @Test
+    func ignoresUnknownSendCompletion() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+
+        let isCompleted = viewModel.completeSending(kidID: 999)
+
+        #expect(!isCompleted)
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.lastSentKidID == nil)
+        #expect(viewModel.sentKidIDs.isEmpty)
+        #expect(viewModel.remainingKids.map(\.id) == [1, 2])
+    }
 }
 
 private final class BriefingServiceSpy {
     var shouldFailFetch = false
+    var fetchResponse: BriefingModel?
     var shouldFailCreate = false
     var shouldFailUpdate = false
     var shouldSuspendCreate = false
@@ -442,6 +551,7 @@ extension BriefingServiceSpy: BriefingServiceProtocol {
             throw MockBriefingError.requestFailed
         }
 
+        if let fetchResponse { return fetchResponse }
         return try await mockService.fetchDailyBriefings()
     }
 

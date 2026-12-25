@@ -16,9 +16,15 @@ final class BriefingViewModel {
     private(set) var refiningBriefingID: Int?
     private(set) var sentKidIDs: Set<Int> = []
     private(set) var selectedKidID: Int?
+    private(set) var phase: BriefingPhaseModel = .compose
+    private(set) var lastSentKidID: Int?
 
     var selectedKid: BriefingKidModel? {
         briefing?.kids.first(where: { $0.id == selectedKidID })
+    }
+
+    var lastSentKid: BriefingKidModel? {
+        briefing?.kids.first(where: { $0.id == lastSentKidID })
     }
 
     var remainingKids: [BriefingKidModel] {
@@ -120,6 +126,24 @@ final class BriefingViewModel {
 
     func selectInitialKid() {
         selectedKidID = remainingKids.first?.id ?? briefing?.kids.first?.id
+        phase = briefing?.kids.isEmpty == false && remainingKids.isEmpty ? .allDone : .compose
+    }
+
+    func completeSending(kidID: Int) -> Bool {
+        guard !isSent(kidID: kidID) else { return false }
+
+        markSent(kidID: kidID)
+        guard isSent(kidID: kidID) else { return false }
+
+        lastSentKidID = kidID
+        phase = remainingKids.isEmpty ? .allDone : .sent
+        return true
+    }
+
+    func continueBriefing() {
+        guard phase == .sent, let nextKid = remainingKids.first else { return }
+        selectKid(kidID: nextKid.id)
+        phase = .compose
     }
 
     private func createDailyBriefing(kidID: Int) async {

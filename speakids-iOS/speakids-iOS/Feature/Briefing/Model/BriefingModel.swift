@@ -48,6 +48,12 @@ struct BriefingMessageModel {
     let content: String
 }
 
+enum BriefingPhaseModel: Equatable {
+    case compose
+    case sent
+    case allDone
+}
+
 private enum BriefingNameFormatter {
     static func resolve(_ content: String, childName: String) -> String {
         let hasFinalConsonant = childName.unicodeScalars.last.map { scalar in

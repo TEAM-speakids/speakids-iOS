@@ -10,14 +10,12 @@ import SwiftUI
 struct BriefingView: View {
     @Environment(AppRouter.self) private var router
     @State private var viewModel: BriefingViewModel
-    @State private var lastSentKidID: Int?
     @State private var instruction = ""
     @State private var isConfirming = false
     @State private var isMessagePresented = false
     @State private var isFirstTextVisible = true
     @State private var isSecondTextVisible = false
     @State private var isStampVisible = false
-    @State private var phase: BriefingPhase = .compose
 
     init(viewModel: BriefingViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -25,7 +23,7 @@ struct BriefingView: View {
 
     var body: some View {
         Group {
-            switch phase {
+            switch viewModel.phase {
             case .compose: composeView
             case .sent: sentView
             case .allDone: allDoneView
@@ -35,7 +33,7 @@ struct BriefingView: View {
         .background(.baseWhite)
         .task {
             await viewModel.fetchDailyBriefings()
-            selectInitialKid()
+            viewModel.selectInitialKid()
         }
         .sheet(isPresented: $isMessagePresented) {
             if let selectedKid = viewModel.selectedKid,
@@ -326,7 +324,7 @@ struct BriefingView: View {
         VStack {
             Spacer()
 
-            if let lastSentKid = viewModel.briefing?.kids.first(where: { $0.id == lastSentKidID }) {
+            if let lastSentKid = viewModel.lastSentKid {
                 HStack(spacing: 9) {
                     BriefingCompletedProfileView(
                         kid: lastSentKid,
@@ -364,10 +362,8 @@ struct BriefingView: View {
             Spacer()
 
             BriefingBottomButtonView(title: "이어서 작성", isEnabled: isSecondTextVisible) {
-                guard let nextKid = viewModel.remainingKids.first else { return }
-                viewModel.selectKid(kidID: nextKid.id)
+                viewModel.continueBriefing()
                 instruction = ""
-                phase = .compose
             }
         }
     }
@@ -438,29 +434,16 @@ struct BriefingView: View {
             && (viewModel.isMockPreview || BriefingMessageComposeView.canSendText)
     }
 
-    private func selectInitialKid() {
-        viewModel.selectInitialKid()
-        guard let kids = viewModel.briefing?.kids, !kids.isEmpty else { return }
-        if viewModel.remainingKids.isEmpty {
-            phase = .allDone
-        }
-    }
-
     private func handleMessageResult(_ result: BriefingMessageComposeResult) {
         guard case .sent = result,
-              let selectedKidID = viewModel.selectedKidID else { return }
-        viewModel.markSent(kidID: selectedKidID)
-        lastSentKidID = selectedKidID
-
-        if viewModel.remainingKids.isEmpty {
-            phase = .allDone
-            return
-        }
+              let selectedKidID = viewModel.selectedKidID,
+              viewModel.completeSending(kidID: selectedKidID),
+              viewModel.phase == .sent
+        else { return }
 
         isFirstTextVisible = true
         isSecondTextVisible = false
         isStampVisible = false
-        phase = .sent
 
         Task {
             try? await Task.sleep(for: .milliseconds(350))
@@ -474,12 +457,6 @@ struct BriefingView: View {
             }
         }
     }
-}
-
-private enum BriefingPhase {
-    case compose
-    case sent
-    case allDone
 }
 
 private enum Metric {

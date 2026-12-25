@@ -30,6 +30,11 @@ final class BriefingViewModel {
             && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    var preparationKey: BriefingPreparationKeyModel? {
+        guard let date = briefing?.date, let selectedKidID else { return nil }
+        return BriefingPreparationKeyModel(date: date, kidID: selectedKidID)
+    }
+
     var selectedKid: BriefingKidModel? {
         briefing?.kids.first(where: { $0.id == selectedKidID })
     }
@@ -55,6 +60,9 @@ final class BriefingViewModel {
 
     private var requestedDateString: String?
     private var latestFetchRequestID = 0
+    private var mutationRevision = 0
+    @ObservationIgnored private var activeMutation: Task<Bool, Never>?
+    @ObservationIgnored private var activeCreationKey: BriefingPreparationKeyModel?
     private var instructionRevision = 0
 
     private let service: any BriefingServiceProtocol
@@ -63,26 +71,39 @@ final class BriefingViewModel {
         self.service = service
     }
 
-    func fetchDailyBriefings() async {
+    @discardableResult
+    func fetchDailyBriefings() async -> Bool {
+        guard !Task.isCancelled else { return false }
+
         latestFetchRequestID += 1
         let requestID = latestFetchRequestID
-        defer { hasFetched = true }
-
-        guard let briefing = try? await service.fetchDailyBriefings() else {
-            return
+        let fetchedRevision = mutationRevision
+        defer {
+            if latestFetchRequestID == requestID && !Task.isCancelled {
+                hasFetched = true
+            }
         }
-        guard latestFetchRequestID == requestID else { return }
-        if requestedDateString != briefing.date {
+
+        guard let briefing = try? await service.fetchDailyBriefings(),
+              !Task.isCancelled,
+              latestFetchRequestID == requestID,
+              mutationRevision == fetchedRevision || briefing.date != requestedDateString
+        else { return false }
+
+        let isNewDate = requestedDateString != briefing.date
+        if isNewDate {
             instruction = ""
+            lastSentKidID = nil
         }
         self.briefing = briefing
         requestedDateString = briefing.date
         if service.isMock {
-            sentKidIDs = []
+            if isNewDate { sentKidIDs = [] }
         } else {
             let storedIDs = UserDefaults.standard.array(forKey: sentKey(for: briefing.date)) as? [Int]
             sentKidIDs = Set(storedIDs ?? [])
         }
+        return true
     }
 
     func markSent(kidID: Int) {
@@ -99,6 +120,20 @@ final class BriefingViewModel {
 
     func isSent(kidID: Int) -> Bool {
         sentKidIDs.contains(kidID)
+    }
+
+    func prepareSelectedDailyBriefing() async {
+        guard let key = preparationKey, selectedKid?.briefing == nil else { return }
+
+        while let mutation = activeMutation {
+            guard !Task.isCancelled, phase == .compose, preparationKey == key else { return }
+            let isGeneratingSelectedKid = activeCreationKey == key
+            _ = await mutation.value
+            if isGeneratingSelectedKid { return }
+        }
+
+        guard !Task.isCancelled, phase == .compose, preparationKey == key else { return }
+        await prepareDailyBriefing(kidID: key.kidID)
     }
 
     func prepareDailyBriefing(kidID: Int) async {
@@ -126,7 +161,7 @@ final class BriefingViewModel {
 
     @discardableResult
     func updateDailyBriefing(briefingID: Int, instruction: String) async -> Bool {
-        guard generatingKidID == nil, refiningBriefingID == nil else { return false }
+        guard !Task.isCancelled, activeMutation == nil else { return false }
         guard !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return false }
         guard let requestedDateString,
@@ -136,22 +171,19 @@ final class BriefingViewModel {
         else { return false }
 
         refiningBriefingID = briefingID
-        defer { refiningBriefingID = nil }
-
-        guard let message = try? await service.updateDailyBriefing(
-            briefingID: briefingID,
-            instruction: instruction
-        ) else { return false }
-        guard message.id == briefingID,
-              self.requestedDateString == requestedDateString,
-              var briefing = self.briefing,
-              briefing.date == requestedDateString,
-              let index = briefing.kids.firstIndex(where: { $0.briefing?.id == briefingID })
-        else { return false }
-        latestFetchRequestID += 1
-        briefing.kids[index].briefing = message
-        self.briefing = briefing
-        return true
+        let mutation = Task {
+            defer {
+                refiningBriefingID = nil
+                activeMutation = nil
+            }
+            return await performUpdate(
+                briefingID: briefingID,
+                instruction: instruction,
+                date: requestedDateString
+            )
+        }
+        activeMutation = mutation
+        return await mutation.value
     }
 
     func selectKid(kidID: Int) {
@@ -188,27 +220,62 @@ final class BriefingViewModel {
     }
 
     private func createDailyBriefing(kidID: Int) async {
-        guard generatingKidID == nil, refiningBriefingID == nil else { return }
+        guard !Task.isCancelled, activeMutation == nil else { return }
         guard let dateString = requestedDateString,
               briefing?.date == dateString,
               briefing?.kids.contains(where: { $0.id == kidID }) == true
         else { return }
 
         generatingKidID = kidID
-        defer { generatingKidID = nil }
+        activeCreationKey = BriefingPreparationKeyModel(date: dateString, kidID: kidID)
+        let mutation = Task {
+            defer {
+                generatingKidID = nil
+                activeCreationKey = nil
+                activeMutation = nil
+            }
+            return await performCreation(kidID: kidID, date: dateString)
+        }
+        activeMutation = mutation
+        _ = await mutation.value
+    }
 
-        guard let message = try? await service.createDailyBriefing(
-            kidID: kidID,
-            date: dateString
-        ) else { return }
-        guard requestedDateString == dateString,
+    private func performCreation(kidID: Int, date: String) async -> Bool {
+        guard let message = try? await service.createDailyBriefing(kidID: kidID, date: date),
+              !Task.isCancelled,
+              requestedDateString == date,
               var briefing,
-              briefing.date == dateString,
+              briefing.date == date,
               let index = briefing.kids.firstIndex(where: { $0.id == kidID })
-        else { return }
-        latestFetchRequestID += 1
+        else { return false }
+
+        mutationRevision += 1
         briefing.kids[index].briefing = message
         self.briefing = briefing
+        return true
+    }
+
+    private func performUpdate(
+        briefingID: Int,
+        instruction: String,
+        date: String
+    ) async -> Bool {
+        guard let message = try? await service.updateDailyBriefing(
+            briefingID: briefingID,
+            instruction: instruction
+        ),
+              !Task.isCancelled,
+              message.id == briefingID,
+              requestedDateString == date,
+              var briefing,
+              briefing.date == date,
+              let index = briefing.kids.firstIndex(where: { $0.briefing?.id == briefingID })
+        else { return false }
+
+        mutationRevision += 1
+        briefing.kids[index].briefing = message
+        self.briefing = briefing
+        return true
     }
 
     private func sentKey(for date: String) -> String {

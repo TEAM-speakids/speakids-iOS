@@ -48,6 +48,11 @@ struct BriefingMessageModel {
     let content: String
 }
 
+struct BriefingPreparationKeyModel: Equatable {
+    let date: String
+    let kidID: Int
+}
+
 enum BriefingPhaseModel: Equatable {
     case compose
     case sent

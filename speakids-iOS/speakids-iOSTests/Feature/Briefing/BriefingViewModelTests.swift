@@ -726,11 +726,336 @@ struct BriefingViewModelTests {
         )
     }
 
+    @Test
+    func olderFetchDoesNotFinishLoadingBeforeLatestFetch() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        service.suspendedFetchCalls = [1, 2]
+
+        let firstTask = Task {
+            defer { service.fetchGate.finishAttempt() }
+            return await viewModel.fetchDailyBriefings()
+        }
+        guard await service.fetchGate.waitUntilSuspended() else {
+            Issue.record("첫 조회 요청이 중단되지 않았습니다.")
+            _ = await firstTask.value
+            return
+        }
+
+        let secondTask = Task {
+            defer { service.secondFetchGate.finishAttempt() }
+            return await viewModel.fetchDailyBriefings()
+        }
+        guard await service.secondFetchGate.waitUntilSuspended() else {
+            service.fetchGate.resume()
+            _ = await firstTask.value
+            _ = await secondTask.value
+            Issue.record("두 번째 조회 요청이 중단되지 않았습니다.")
+            return
+        }
+
+        service.fetchGate.resume()
+        let isFirstApplied = await firstTask.value
+        #expect(!isFirstApplied)
+        #expect(!viewModel.hasFetched)
+        #expect(viewModel.briefing == nil)
+
+        service.secondFetchGate.resume()
+        let isSecondApplied = await secondTask.value
+        #expect(isSecondApplied)
+        #expect(viewModel.hasFetched)
+        #expect(viewModel.briefing != nil)
+    }
+
+    @Test
+    func ignoresOlderFetchWhenLatestFetchFinishesFirst() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        service.suspendedFetchCalls = [1]
+        service.fetchResponsesByCall[1] = BriefingModel(
+            date: "2026-12-20",
+            recordedKidNames: [],
+            kids: []
+        )
+        service.fetchResponsesByCall[2] = BriefingModel(
+            date: "2026-12-21",
+            recordedKidNames: [],
+            kids: []
+        )
+
+        let firstTask = Task {
+            defer { service.fetchGate.finishAttempt() }
+            return await viewModel.fetchDailyBriefings()
+        }
+        guard await service.fetchGate.waitUntilSuspended() else {
+            Issue.record("첫 조회 요청이 중단되지 않았습니다.")
+            _ = await firstTask.value
+            return
+        }
+
+        let isSecondApplied = await viewModel.fetchDailyBriefings()
+        #expect(isSecondApplied)
+        service.fetchGate.resume()
+        let isFirstApplied = await firstTask.value
+
+        #expect(!isFirstApplied)
+        #expect(viewModel.briefing?.date == "2026-12-21")
+    }
+
+    @Test
+    func cancelledFetchDoesNotApplyResponse() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        service.suspendedFetchCalls = [1]
+
+        let task = Task {
+            defer { service.fetchGate.finishAttempt() }
+            return await viewModel.fetchDailyBriefings()
+        }
+        guard await service.fetchGate.waitUntilSuspended() else {
+            Issue.record("조회 요청이 중단되지 않았습니다.")
+            _ = await task.value
+            return
+        }
+
+        task.cancel()
+        service.fetchGate.resume()
+        let isApplied = await task.value
+
+        #expect(!isApplied)
+        #expect(viewModel.briefing == nil)
+        #expect(!viewModel.hasFetched)
+    }
+
+    @Test
+    func preservesUpdatedContentWhenEarlierFetchReturns() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        service.fetchResponsesByCall[2] = try #require(viewModel.briefing)
+        service.suspendedFetchCalls = [2]
+
+        let fetchTask = Task {
+            defer { service.secondFetchGate.finishAttempt() }
+            return await viewModel.fetchDailyBriefings()
+        }
+        guard await service.secondFetchGate.waitUntilSuspended() else {
+            Issue.record("조회 요청이 중단되지 않았습니다.")
+            _ = await fetchTask.value
+            return
+        }
+
+        let isUpdated = await viewModel.updateDailyBriefing(
+            briefingID: 5,
+            instruction: "더 간결하게"
+        )
+        #expect(isUpdated)
+        service.secondFetchGate.resume()
+        let isApplied = await fetchTask.value
+
+        #expect(!isApplied)
+        #expect(
+            viewModel.briefing?.kids.first { $0.id == 1 }?.briefing?.content
+                == "더 간결하게 요청을 반영해 브리핑을 다듬었어요."
+        )
+    }
+
+    @Test
+    func preparesSelectedKidAfterPreviousCreationCompletes() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        var response = try await MockBriefingService().fetchDailyBriefings()
+        response.kids[0].briefing = nil
+        service.fetchResponse = response
+        service.shouldSuspendCreate = true
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        let firstTask = Task {
+            defer { service.createGate.finishAttempt() }
+            await viewModel.prepareSelectedDailyBriefing()
+        }
+        guard await service.createGate.waitUntilSuspended() else {
+            Issue.record("생성 요청이 중단되지 않았습니다.")
+            await firstTask.value
+            return
+        }
+
+        firstTask.cancel()
+        viewModel.selectKid(kidID: 2)
+        let secondTask = Task { await viewModel.prepareSelectedDailyBriefing() }
+        await Task.yield()
+        #expect(service.createCallCount == 1)
+
+        service.createGate.resume()
+        await firstTask.value
+        await secondTask.value
+
+        #expect(service.createCallCount == 2)
+        #expect(viewModel.briefing?.kids.first { $0.id == 1 }?.briefing?.id == 5)
+        #expect(viewModel.selectedKid?.briefing?.id == 6)
+        #expect(viewModel.generatingKidID == nil)
+    }
+
+    @Test
+    func preparesSelectedKidAfterRefinementCompletes() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+        service.shouldSuspendUpdate = true
+
+        let updateTask = Task {
+            defer { service.updateGate.finishAttempt() }
+            await viewModel.refineSelectedBriefing()
+        }
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("수정 요청이 중단되지 않았습니다.")
+            await updateTask.value
+            return
+        }
+
+        viewModel.selectKid(kidID: 2)
+        let preparationTask = Task { await viewModel.prepareSelectedDailyBriefing() }
+        await Task.yield()
+        #expect(service.createCallCount == 0)
+
+        service.updateGate.resume()
+        await updateTask.value
+        await preparationTask.value
+
+        #expect(service.createCallCount == 1)
+        #expect(viewModel.selectedKid?.briefing?.id == 6)
+        #expect(viewModel.refiningBriefingID == nil)
+    }
+
+    @Test
+    func cancelledPreparationDoesNotCreateAfterRefinementCompletes() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+        service.shouldSuspendUpdate = true
+
+        let updateTask = Task {
+            defer { service.updateGate.finishAttempt() }
+            await viewModel.refineSelectedBriefing()
+        }
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("수정 요청이 중단되지 않았습니다.")
+            await updateTask.value
+            return
+        }
+
+        viewModel.selectKid(kidID: 2)
+        let preparationTask = Task { await viewModel.prepareSelectedDailyBriefing() }
+        await Task.yield()
+        preparationTask.cancel()
+        viewModel.selectKid(kidID: 1)
+
+        service.updateGate.resume()
+        await updateTask.value
+        await preparationTask.value
+
+        #expect(service.createCallCount == 0)
+        #expect(viewModel.selectedKidID == 1)
+    }
+
+    @Test
+    func ignoresUpdateForPreviousDate() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchDailyBriefings()
+        let original = try #require(viewModel.briefing)
+        service.shouldSuspendUpdate = true
+
+        let updateTask = Task {
+            defer { service.updateGate.finishAttempt() }
+            return await viewModel.updateDailyBriefing(briefingID: 5, instruction: "더 간결하게")
+        }
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("수정 요청이 중단되지 않았습니다.")
+            _ = await updateTask.value
+            return
+        }
+
+        let nextDate = original.date == "2026-12-20" ? "2026-12-21" : "2026-12-20"
+        service.fetchResponse = BriefingModel(
+            date: nextDate,
+            recordedKidNames: original.recordedKidNames,
+            kids: original.kids
+        )
+        await viewModel.fetchDailyBriefings()
+
+        service.updateGate.resume()
+        let isUpdated = await updateTask.value
+
+        #expect(!isUpdated)
+        #expect(viewModel.briefing?.date == nextDate)
+        #expect(
+            viewModel.briefing?.kids.first { $0.id == 1 }?.briefing?.content
+                == original.kids.first { $0.id == 1 }?.briefing?.content
+        )
+    }
+
+    @Test
+    func sameDateFetchPreservesSentKidsInMockMode() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.markSent(kidID: 1)
+        await viewModel.fetchDailyBriefings()
+
+        #expect(viewModel.isSent(kidID: 1))
+    }
+
+    @Test
+    func acceptsNewDateFetchEvenIfPreviousDateWasUpdated() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchDailyBriefings()
+        let original = try #require(viewModel.briefing)
+        let nextDate = original.date == "2026-12-20" ? "2026-12-21" : "2026-12-20"
+
+        service.fetchResponsesByCall[2] = BriefingModel(
+            date: nextDate,
+            recordedKidNames: original.recordedKidNames,
+            kids: original.kids
+        )
+        service.suspendedFetchCalls = [2]
+
+        let fetchTask = Task {
+            defer { service.secondFetchGate.finishAttempt() }
+            return await viewModel.fetchDailyBriefings()
+        }
+        guard await service.secondFetchGate.waitUntilSuspended() else {
+            Issue.record("조회 요청이 중단되지 않았습니다.")
+            _ = await fetchTask.value
+            return
+        }
+
+        let isUpdated = await viewModel.updateDailyBriefing(
+            briefingID: 5,
+            instruction: "더 간결하게"
+        )
+        #expect(isUpdated)
+        service.secondFetchGate.resume()
+        let isApplied = await fetchTask.value
+
+        #expect(isApplied)
+        #expect(viewModel.briefing?.date == nextDate)
+    }
+
 }
 
 private final class BriefingServiceSpy {
     var shouldFailFetch = false
     var fetchResponse: BriefingModel?
+    var fetchResponsesByCall: [Int: BriefingModel] = [:]
+    var suspendedFetchCalls: Set<Int> = []
     var shouldFailCreate = false
     var shouldFailUpdate = false
     var updateResponse: BriefingMessageModel?
@@ -741,6 +1066,8 @@ private final class BriefingServiceSpy {
     var createCallCount = 0
     var updateCallCount = 0
 
+    let fetchGate = BriefingRequestGate()
+    let secondFetchGate = BriefingRequestGate()
     let createGate = BriefingRequestGate()
     let updateGate = BriefingRequestGate()
     
@@ -759,8 +1086,20 @@ extension BriefingServiceSpy: BriefingServiceProtocol {
             throw MockBriefingError.requestFailed
         }
 
-        if let fetchResponse { return fetchResponse }
-        return try await mockService.fetchDailyBriefings()
+        let call = fetchCallCount
+        let response: BriefingModel
+        if let configuredResponse = fetchResponsesByCall[call] ?? fetchResponse {
+            response = configuredResponse
+        } else {
+            response = try await mockService.fetchDailyBriefings()
+        }
+
+        if suspendedFetchCalls.contains(call) {
+            let gate = call == 1 ? fetchGate : secondFetchGate
+            await gate.suspend()
+        }
+
+        return response
     }
 
     func createDailyBriefing(

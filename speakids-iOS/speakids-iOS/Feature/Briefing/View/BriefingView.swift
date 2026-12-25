@@ -31,7 +31,7 @@ struct BriefingView: View {
         .toolbar(.hidden, for: .navigationBar)
         .background(.baseWhite)
         .task {
-            await viewModel.fetchDailyBriefings()
+            guard await viewModel.fetchDailyBriefings(), !Task.isCancelled else { return }
             viewModel.selectInitialKid()
         }
         .sheet(isPresented: $isMessagePresented) {
@@ -83,9 +83,8 @@ struct BriefingView: View {
                 isConfirming = true
             }
         }
-        .task(id: viewModel.selectedKidID) {
-            guard let selectedKidID = viewModel.selectedKidID else { return }
-            await viewModel.prepareDailyBriefing(kidID: selectedKidID)
+        .task(id: viewModel.preparationKey) {
+            await viewModel.prepareSelectedDailyBriefing()
         }
     }
 

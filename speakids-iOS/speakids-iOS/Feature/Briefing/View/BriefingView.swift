@@ -10,7 +10,6 @@ import SwiftUI
 struct BriefingView: View {
     @Environment(AppRouter.self) private var router
     @State private var viewModel: BriefingViewModel
-    @State private var instruction = ""
     @State private var isConfirming = false
     @State private var isMessagePresented = false
     @State private var isFirstTextVisible = true
@@ -120,7 +119,6 @@ struct BriefingView: View {
                     ForEach(viewModel.briefing?.kids ?? []) { kid in
                         Button {
                             viewModel.selectKid(kidID: kid.id)
-                            instruction = ""
                         } label: {
                             BriefingCompletedProfileView(
                                 kid: kid,
@@ -220,7 +218,9 @@ struct BriefingView: View {
     }
 
     private func refinementView(_ kid: BriefingKidModel) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        @Bindable var viewModel = viewModel
+
+        return VStack(alignment: .leading, spacing: 10) {
             Text("내용 다듬기")
                 .typography(.subHeader1)
                 .foregroundStyle(.textBlack)
@@ -234,20 +234,14 @@ struct BriefingView: View {
                     HStack(spacing: 8) {
                         TextField(
                             "수정하고 싶은 방향을 알려주세요",
-                            text: $instruction
+                            text: $viewModel.instruction
                         )
                             .font(Typography.body5.font)
                             .submitLabel(.done)
 
                         Button("수정") {
                             Task {
-                                await viewModel.updateDailyBriefing(
-                                    briefingID: message.id,
-                                    instruction: instruction
-                                )
-                                if viewModel.selectedKid?.briefing?.content != message.content {
-                                    instruction = ""
-                                }
+                                await viewModel.refineSelectedBriefing()
                             }
                         }
                         .typography(.body4)
@@ -256,9 +250,7 @@ struct BriefingView: View {
                         .frame(height: 31)
                         .background(.primary400)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .disabled(
-                            instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        )
+                        .disabled(!viewModel.canRefine)
                     }
                     .padding(7)
                     .background(.gray50)
@@ -363,7 +355,6 @@ struct BriefingView: View {
 
             BriefingBottomButtonView(title: "이어서 작성", isEnabled: isSecondTextVisible) {
                 viewModel.continueBriefing()
-                instruction = ""
             }
         }
     }

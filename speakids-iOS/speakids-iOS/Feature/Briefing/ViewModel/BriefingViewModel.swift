@@ -18,6 +18,17 @@ final class BriefingViewModel {
     private(set) var selectedKidID: Int?
     private(set) var phase: BriefingPhaseModel = .compose
     private(set) var lastSentKidID: Int?
+    var instruction = "" {
+        didSet { instructionRevision += 1 }
+    }
+
+    var canRefine: Bool {
+        phase == .compose
+            && selectedKid?.briefing != nil
+            && generatingKidID == nil
+            && refiningBriefingID == nil
+            && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var selectedKid: BriefingKidModel? {
         briefing?.kids.first(where: { $0.id == selectedKidID })
@@ -44,6 +55,7 @@ final class BriefingViewModel {
 
     private var requestedDateString: String?
     private var latestFetchRequestID = 0
+    private var instructionRevision = 0
 
     private let service: any BriefingServiceProtocol
 
@@ -60,6 +72,9 @@ final class BriefingViewModel {
             return
         }
         guard latestFetchRequestID == requestID else { return }
+        if requestedDateString != briefing.date {
+            instruction = ""
+        }
         self.briefing = briefing
         requestedDateString = briefing.date
         if service.isMock {
@@ -93,14 +108,32 @@ final class BriefingViewModel {
         await createDailyBriefing(kidID: kidID)
     }
 
-    func updateDailyBriefing(briefingID: Int, instruction: String) async {
-        guard generatingKidID == nil, refiningBriefingID == nil else { return }
-        guard !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    func refineSelectedBriefing() async {
+        guard canRefine, let briefingID = selectedKid?.briefing?.id else { return }
+
+        let submittedInstruction = instruction
+        let submittedRevision = instructionRevision
+
+        let isUpdated = await updateDailyBriefing(
+            briefingID: briefingID,
+            instruction: submittedInstruction
+        )
+
+        if isUpdated && instructionRevision == submittedRevision {
+            instruction = ""
+        }
+    }
+
+    @discardableResult
+    func updateDailyBriefing(briefingID: Int, instruction: String) async -> Bool {
+        guard generatingKidID == nil, refiningBriefingID == nil else { return false }
+        guard !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return false }
         guard let requestedDateString,
               let briefing,
               briefing.date == requestedDateString,
               briefing.kids.contains(where: { $0.briefing?.id == briefingID })
-        else { return }
+        else { return false }
 
         refiningBriefingID = briefingID
         defer { refiningBriefingID = nil }
@@ -108,24 +141,26 @@ final class BriefingViewModel {
         guard let message = try? await service.updateDailyBriefing(
             briefingID: briefingID,
             instruction: instruction
-        ) else { return }
-        guard self.requestedDateString == requestedDateString,
+        ) else { return false }
+        guard message.id == briefingID,
+              self.requestedDateString == requestedDateString,
               var briefing = self.briefing,
               briefing.date == requestedDateString,
-              let index = briefing.kids.firstIndex(where: { $0.briefing?.id == message.id })
-        else { return }
+              let index = briefing.kids.firstIndex(where: { $0.briefing?.id == briefingID })
+        else { return false }
         latestFetchRequestID += 1
         briefing.kids[index].briefing = message
         self.briefing = briefing
+        return true
     }
 
     func selectKid(kidID: Int) {
         guard briefing?.kids.contains(where: { $0.id == kidID }) == true else { return }
-        selectedKidID = kidID
+        setSelectedKidID(kidID)
     }
 
     func selectInitialKid() {
-        selectedKidID = remainingKids.first?.id ?? briefing?.kids.first?.id
+        setSelectedKidID(remainingKids.first?.id ?? briefing?.kids.first?.id)
         phase = briefing?.kids.isEmpty == false && remainingKids.isEmpty ? .allDone : .compose
     }
 
@@ -144,6 +179,12 @@ final class BriefingViewModel {
         guard phase == .sent, let nextKid = remainingKids.first else { return }
         selectKid(kidID: nextKid.id)
         phase = .compose
+    }
+
+    private func setSelectedKidID(_ kidID: Int?) {
+        guard selectedKidID != kidID else { return }
+        selectedKidID = kidID
+        instruction = ""
     }
 
     private func createDailyBriefing(kidID: Int) async {

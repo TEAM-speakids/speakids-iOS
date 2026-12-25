@@ -23,6 +23,8 @@ struct BriefingViewModelTests {
         #expect(viewModel.generatingKidID == nil)
         #expect(viewModel.refiningBriefingID == nil)
         #expect(viewModel.sentKidIDs.isEmpty)
+        #expect(viewModel.instruction.isEmpty)
+        #expect(!viewModel.canRefine)
     }
 
     @Test
@@ -519,6 +521,211 @@ struct BriefingViewModelTests {
         #expect(viewModel.sentKidIDs.isEmpty)
         #expect(viewModel.remainingKids.map(\.id) == [1, 2])
     }
+
+    @Test
+    func enablesRefinementOnlyWithMessageAndNonblankInstruction() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        viewModel.instruction = "더 간결하게"
+        #expect(!viewModel.canRefine)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "  \n  "
+        #expect(!viewModel.canRefine)
+        await viewModel.refineSelectedBriefing()
+        #expect(service.updateCallCount == 0)
+
+        viewModel.instruction = "더 간결하게"
+        #expect(viewModel.canRefine)
+
+        viewModel.selectKid(kidID: 2)
+        viewModel.instruction = "더 자세하게"
+        #expect(!viewModel.canRefine)
+        await viewModel.refineSelectedBriefing()
+        #expect(service.updateCallCount == 0)
+    }
+
+    @Test
+    func clearsInstructionAfterSuccessfulRefinement() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+
+        await viewModel.refineSelectedBriefing()
+
+        #expect(viewModel.instruction.isEmpty)
+        #expect(!viewModel.canRefine)
+        #expect(service.updateCallCount == 1)
+        #expect(
+            viewModel.selectedKid?.briefing?.content == "더 간결하게 요청을 반영해 브리핑을 다듬었어요."
+        )
+    }
+
+    @Test
+    func clearsInstructionWhenSuccessfulResponseHasSameContent() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        let message = try #require(viewModel.selectedKid?.briefing)
+        service.updateResponse = message
+        viewModel.instruction = "기존 내용 유지"
+
+        await viewModel.refineSelectedBriefing()
+
+        #expect(viewModel.instruction.isEmpty)
+        #expect(viewModel.selectedKid?.briefing?.content == message.content)
+        #expect(service.updateCallCount == 1)
+    }
+
+    @Test
+    func preservesInstructionWhenRefinementFails() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        let message = try #require(viewModel.selectedKid?.briefing)
+        service.shouldFailUpdate = true
+        viewModel.instruction = "더 간결하게"
+
+        await viewModel.refineSelectedBriefing()
+
+        #expect(viewModel.instruction == "더 간결하게")
+        #expect(viewModel.canRefine)
+        #expect(viewModel.selectedKid?.briefing?.content == message.content)
+        #expect(service.updateCallCount == 1)
+    }
+
+    @Test
+    func clearsInstructionOnlyWhenSelectionChanges() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+
+        viewModel.selectKid(kidID: 1)
+        viewModel.selectKid(kidID: 999)
+        #expect(viewModel.instruction == "더 간결하게")
+
+        viewModel.selectKid(kidID: 2)
+        #expect(viewModel.instruction.isEmpty)
+    }
+
+    @Test
+    func clearsInstructionWhenContinuingBriefing() async {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+        #expect(viewModel.completeSending(kidID: 1))
+
+        viewModel.continueBriefing()
+
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.instruction.isEmpty)
+    }
+
+    @Test
+    func preservesNewInstructionWhileRefinementIsInFlight() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+        service.shouldSuspendUpdate = true
+
+        let firstTask = Task {
+            defer { service.updateGate.finishAttempt() }
+            await viewModel.refineSelectedBriefing()
+        }
+
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("수정 요청이 중단되지 않았습니다.")
+            await firstTask.value
+            return
+        }
+
+        #expect(!viewModel.canRefine)
+        viewModel.instruction = "더 자세하게"
+        await viewModel.refineSelectedBriefing()
+        #expect(service.updateCallCount == 1)
+
+        service.updateGate.resume()
+        await firstTask.value
+
+        #expect(viewModel.instruction == "더 자세하게")
+        #expect(viewModel.canRefine)
+    }
+
+    @Test
+    func preservesNextKidsInstructionWhileRefinementIsInFlight() async {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        await viewModel.prepareDailyBriefing(kidID: 2)
+        viewModel.selectInitialKid()
+        viewModel.instruction = "더 간결하게"
+        service.shouldSuspendUpdate = true
+
+        let firstTask = Task {
+            defer { service.updateGate.finishAttempt() }
+            await viewModel.refineSelectedBriefing()
+        }
+
+        guard await service.updateGate.waitUntilSuspended() else {
+            Issue.record("수정 요청이 중단되지 않았습니다.")
+            await firstTask.value
+            return
+        }
+
+        viewModel.selectKid(kidID: 2)
+        viewModel.instruction = "더 간결하게"
+        #expect(!viewModel.canRefine)
+
+        service.updateGate.resume()
+        await firstTask.value
+
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.instruction == "더 간결하게")
+        #expect(viewModel.canRefine)
+        #expect(viewModel.selectedKid?.briefing?.id == 6)
+    }
+
+    @Test
+    func ignoresRefinementResponseForDifferentBriefing() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+
+        await viewModel.fetchDailyBriefings()
+        await viewModel.prepareDailyBriefing(kidID: 2)
+        viewModel.selectInitialKid()
+        let originalMessage = try #require(viewModel.selectedKid?.briefing)
+        let otherMessage = try #require(
+            viewModel.briefing?.kids.first { $0.id == 2 }?.briefing
+        )
+        service.updateResponse = BriefingMessageModel(id: otherMessage.id, content: "잘못된 응답")
+        viewModel.instruction = "더 간결하게"
+
+        await viewModel.refineSelectedBriefing()
+
+        #expect(viewModel.instruction == "더 간결하게")
+        #expect(viewModel.selectedKid?.briefing?.content == originalMessage.content)
+        #expect(
+            viewModel.briefing?.kids.first { $0.id == 2 }?.briefing?.content == otherMessage.content
+        )
+    }
+
 }
 
 private final class BriefingServiceSpy {
@@ -526,6 +733,7 @@ private final class BriefingServiceSpy {
     var fetchResponse: BriefingModel?
     var shouldFailCreate = false
     var shouldFailUpdate = false
+    var updateResponse: BriefingMessageModel?
     var shouldSuspendCreate = false
     var shouldSuspendUpdate = false
 
@@ -589,6 +797,7 @@ extension BriefingServiceSpy: BriefingServiceProtocol {
             await updateGate.suspend()
         }
 
+        if let updateResponse { return updateResponse }
         return try await mockService.updateDailyBriefing(
             briefingID: briefingID,
             instruction: instruction

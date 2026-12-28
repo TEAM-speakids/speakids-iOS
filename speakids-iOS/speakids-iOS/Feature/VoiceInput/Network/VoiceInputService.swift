@@ -105,9 +105,6 @@ private extension VoiceInputService {
         static let localeIdentifier = "ko-KR"
         nonisolated static let bus: AVAudioNodeBus = 0
         nonisolated static let bufferSize: AVAudioFrameCount = 1024
-        nonisolated static let minimumDecibel: Float = -45
-        nonisolated static let maximumDecibel: Float = -25
-        nonisolated static let minimumAmplitude: Float = 1e-7
     }
 
     func startAudioEngine(
@@ -179,17 +176,10 @@ private extension VoiceInputService {
     }
 
     nonisolated static func audioLevel(of buffer: AVAudioPCMBuffer) -> Float {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
-
-        let frameCount = Int(buffer.frameLength)
-        var sumOfSquares: Float = 0
-        for index in 0..<frameCount {
-            sumOfSquares += samples[index] * samples[index]
-        }
-        let rms = (sumOfSquares / Float(frameCount)).squareRoot()
-        let decibel = 20 * log10(max(rms, Constant.minimumAmplitude))
-        let range = Constant.maximumDecibel - Constant.minimumDecibel
-        return min(max((decibel - Constant.minimumDecibel) / range, 0), 1)
+        guard let samples = buffer.floatChannelData?[0] else { return 0 }
+        return VoiceInputModel.audioLevel(
+            of: UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength))
+        )
     }
 
     nonisolated static func makeRecognitionTask(

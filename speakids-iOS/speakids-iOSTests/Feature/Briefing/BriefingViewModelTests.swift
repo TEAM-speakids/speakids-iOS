@@ -904,7 +904,7 @@ struct BriefingViewModelTests {
         let viewModel = BriefingViewModel(service: service)
         var response = try await MockBriefingService().fetchDailyBriefings()
         response.kids[0].briefing = nil
-        service.fetchResponse = response
+        service.fetchResponsesByCall[1] = response
         service.shouldSuspendCreate = true
 
         await viewModel.fetchAndSelectInitialKid()
@@ -919,21 +919,82 @@ struct BriefingViewModelTests {
         }
 
         firstPreparation.cancel()
-        await viewModel.fetchAndSelectInitialKid()
-        let secondPreparation = Task { await viewModel.prepareSelectedDailyBriefing() }
-        await Task.yield()
+        let (reentryStarts, reentryStart) = AsyncStream<Void>.makeStream()
+        var hasFinishedReentry = false
+        let secondPreparation = Task {
+            reentryStart.yield(())
+            reentryStart.finish()
+            await viewModel.fetchAndSelectInitialKid()
+            await viewModel.prepareSelectedDailyBriefing()
+            hasFinishedReentry = true
+        }
 
-        #expect(service.fetchCallCount == 2)
+        var starts = reentryStarts.makeAsyncIterator()
+        _ = await starts.next()
+        #expect(!hasFinishedReentry)
+        #expect(service.fetchCallCount == 1)
         #expect(service.createCallCount == 1)
-        #expect(viewModel.generatingKidID == viewModel.selectedKidID)
 
         service.createGate.resume()
         await firstPreparation.value
         await secondPreparation.value
 
+        #expect(hasFinishedReentry)
+        #expect(service.fetchCallCount == 2)
         #expect(service.createCallCount == 1)
         #expect(viewModel.selectedKid?.briefing?.id == 5)
         #expect(viewModel.generatingKidID == nil)
+    }
+
+    @Test
+    func blocksSendingUntilReentryFetchAppliesCurrentContact() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        await viewModel.fetchAndSelectInitialKid()
+        let originalTarget = try #require(viewModel.sendTarget)
+        let originalDraft = try #require(viewModel.messageDraft(for: originalTarget))
+        let kid = try #require(viewModel.selectedKid)
+        var updatedBriefing = try #require(viewModel.briefing)
+        let updatedPhone = "010-9876-5432"
+        updatedBriefing.kids[0] = BriefingKidModel(
+            id: kid.id,
+            name: kid.name,
+            age: kid.age,
+            recordCount: kid.recordCount,
+            summary: kid.summary,
+            parent: BriefingParentModel(name: "김OO", phone: updatedPhone),
+            briefing: kid.briefing
+        )
+
+        service.shouldFailFetch = true
+        await viewModel.fetchAndSelectInitialKid()
+
+        #expect(viewModel.selectedKid?.parent?.phone == originalDraft.recipient)
+        #expect(viewModel.sendTarget == nil)
+        #expect(viewModel.messageDraft(for: originalTarget) == nil)
+
+        service.shouldFailFetch = false
+        service.fetchResponsesByCall[3] = updatedBriefing
+        service.suspendedFetchCalls = [3]
+        let refresh = Task {
+            defer { service.secondFetchGate.finishAttempt() }
+            await viewModel.fetchAndSelectInitialKid()
+        }
+        guard await service.secondFetchGate.waitUntilSuspended() else {
+            Issue.record("재조회 요청이 중단되지 않았습니다.")
+            await refresh.value
+            return
+        }
+
+        #expect(viewModel.sendTarget == nil)
+        #expect(viewModel.messageDraft(for: originalTarget) == nil)
+
+        service.secondFetchGate.resume()
+        await refresh.value
+
+        let currentTarget = try #require(viewModel.sendTarget)
+        let currentDraft = try #require(viewModel.messageDraft(for: currentTarget))
+        #expect(currentDraft.recipient == updatedPhone)
     }
 
     @Test

@@ -31,7 +31,8 @@ final class BriefingViewModel {
     }
 
     var sendTarget: BriefingSendTargetModel? {
-        guard phase == .compose,
+        guard hasFreshBriefingForSending,
+              phase == .compose,
               let date = briefing?.date,
               let kid = selectedKid,
               let message = kid.briefing,
@@ -77,6 +78,7 @@ final class BriefingViewModel {
         return "\(components[0])년 \(month)월 \(day)일"
     }
 
+    private var hasFreshBriefingForSending = false
     private var requestedDateString: String?
     private var latestFetchRequestID = 0
     private var mutationRevision = 0
@@ -91,8 +93,11 @@ final class BriefingViewModel {
     }
 
     func fetchAndSelectInitialKid() async {
-        await fetchDailyBriefings()
         guard !Task.isCancelled else { return }
+        hasFreshBriefingForSending = false
+        _ = await activeMutation?.value
+
+        guard await fetchDailyBriefings(), !Task.isCancelled else { return }
         instruction = ""
         selectInitialKid()
     }
@@ -101,6 +106,7 @@ final class BriefingViewModel {
     func fetchDailyBriefings() async -> Bool {
         guard !Task.isCancelled else { return false }
 
+        hasFreshBriefingForSending = false
         latestFetchRequestID += 1
         let requestID = latestFetchRequestID
         let fetchedRevision = mutationRevision
@@ -129,6 +135,7 @@ final class BriefingViewModel {
             let storedIDs = UserDefaults.standard.array(forKey: sentKey(for: briefing.date)) as? [Int]
             sentKidIDs = Set(storedIDs ?? [])
         }
+        hasFreshBriefingForSending = true
         return true
     }
 

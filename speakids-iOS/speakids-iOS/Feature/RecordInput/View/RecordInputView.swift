@@ -27,7 +27,7 @@ struct RecordInputView: View {
                 }
                 .defaultScrollAnchor(isKeyboardVisible ? .bottom : .top)
                 .scrollDismissesKeyboard(.interactively)
-                .onReceive(keyboardDidShow) { _ in
+                .onReceive(keyboardPublisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     withAnimation {
                         proxy.scrollTo(ScrollID.bottom, anchor: .bottom)
                     }
@@ -37,28 +37,16 @@ struct RecordInputView: View {
             saveButtonView
         }
         .background(.baseWhite)
-        .onReceive(keyboardWillShow) { _ in
+        .onReceive(keyboardPublisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true
         }
-        .onReceive(keyboardWillHide) { _ in
+        .onReceive(keyboardPublisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isKeyboardVisible = false
         }
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await viewModel.fetchChildren()
         }
-    }
-
-    private var keyboardWillShow: NotificationCenter.Publisher {
-        NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)
-    }
-
-    private var keyboardDidShow: NotificationCenter.Publisher {
-        NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
-    }
-
-    private var keyboardWillHide: NotificationCenter.Publisher {
-        NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)
     }
 
     private var formView: some View {
@@ -144,6 +132,10 @@ struct RecordInputView: View {
         Text(title)
             .font(Typography.subHeader1.font)
             .foregroundStyle(.textBlack)
+    }
+
+    private func keyboardPublisher(for name: Notification.Name) -> NotificationCenter.Publisher {
+        NotificationCenter.default.publisher(for: name)
     }
 
     private func saveRecord() {

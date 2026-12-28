@@ -899,6 +899,44 @@ struct BriefingViewModelTests {
     }
 
     @Test
+    func reusesInFlightCreationAfterBriefingReentry() async throws {
+        let service = BriefingServiceSpy()
+        let viewModel = BriefingViewModel(service: service)
+        var response = try await MockBriefingService().fetchDailyBriefings()
+        response.kids[0].briefing = nil
+        service.fetchResponse = response
+        service.shouldSuspendCreate = true
+
+        await viewModel.fetchAndSelectInitialKid()
+        let firstPreparation = Task {
+            defer { service.createGate.finishAttempt() }
+            await viewModel.prepareSelectedDailyBriefing()
+        }
+        guard await service.createGate.waitUntilSuspended() else {
+            Issue.record("생성 요청이 중단되지 않았습니다.")
+            await firstPreparation.value
+            return
+        }
+
+        firstPreparation.cancel()
+        await viewModel.fetchAndSelectInitialKid()
+        let secondPreparation = Task { await viewModel.prepareSelectedDailyBriefing() }
+        await Task.yield()
+
+        #expect(service.fetchCallCount == 2)
+        #expect(service.createCallCount == 1)
+        #expect(viewModel.generatingKidID == viewModel.selectedKidID)
+
+        service.createGate.resume()
+        await firstPreparation.value
+        await secondPreparation.value
+
+        #expect(service.createCallCount == 1)
+        #expect(viewModel.selectedKid?.briefing?.id == 5)
+        #expect(viewModel.generatingKidID == nil)
+    }
+
+    @Test
     func preparesSelectedKidAfterRefinementCompletes() async {
         let service = BriefingServiceSpy()
         let viewModel = BriefingViewModel(service: service)

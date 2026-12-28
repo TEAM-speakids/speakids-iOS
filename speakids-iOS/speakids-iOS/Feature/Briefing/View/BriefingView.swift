@@ -10,7 +10,8 @@ import SwiftUI
 struct BriefingView: View {
     @Environment(AppRouter.self) private var router
     @Binding private var confirmedTarget: BriefingSendTargetModel?
-    @State private var viewModel: BriefingViewModel
+    private let viewModel: BriefingViewModel
+    @State private var hasInitialized = false
     @State private var messageDraft: BriefingMessageDraftModel?
     @State private var isMessagePresented = false
     @State private var isFirstTextVisible = true
@@ -18,7 +19,8 @@ struct BriefingView: View {
     @State private var isStampVisible = false
 
     private var canComposeMessage: Bool {
-        viewModel.sendTarget != nil
+        hasInitialized
+            && viewModel.sendTarget != nil
             && !isMessagePresented
             && messageDraft == nil
             && (viewModel.isMockPreview || BriefingMessageComposeView.canSendText)
@@ -28,13 +30,13 @@ struct BriefingView: View {
         viewModel: BriefingViewModel,
         confirmedTarget: Binding<BriefingSendTargetModel?>
     ) {
-        _viewModel = State(initialValue: viewModel)
+        self.viewModel = viewModel
         _confirmedTarget = confirmedTarget
     }
 
     var body: some View {
         Group {
-            switch viewModel.phase {
+            switch hasInitialized ? viewModel.phase : .compose {
             case .compose: composeView
             case .sent: sentView
             case .allDone: allDoneView
@@ -43,8 +45,9 @@ struct BriefingView: View {
         .toolbar(.hidden, for: .navigationBar)
         .background(.baseWhite)
         .task {
-            guard await viewModel.fetchDailyBriefings(), !Task.isCancelled else { return }
-            viewModel.selectInitialKid()
+            await viewModel.fetchAndSelectInitialKid()
+            guard !Task.isCancelled else { return }
+            hasInitialized = true
         }
         .sheet(isPresented: $isMessagePresented, onDismiss: { messageDraft = nil }) {
             if let draft = messageDraft {
@@ -89,7 +92,8 @@ struct BriefingView: View {
                 router.presentSheet(.briefingSendConfirm(target: target))
             }
         }
-        .task(id: viewModel.preparationKey) {
+        .task(id: hasInitialized ? viewModel.preparationKey : nil) {
+            guard hasInitialized else { return }
             await viewModel.prepareSelectedDailyBriefing()
         }
     }
@@ -117,14 +121,14 @@ struct BriefingView: View {
 
     private var introductionView: some View {
         VStack(alignment: .leading, spacing: Metric.introductionSpacing) {
-            Text(viewModel.briefingDateText)
+            Text(hasInitialized ? viewModel.briefingDateText : "")
                 .typography(.caption1)
             Text("돌봄 기록을 마무리해요")
                 .typography(.header2)
             (Text("기록한 아이 ").font(Typography.caption1.font)
                 + Text("\(viewModel.briefing?.recordedKidNames.count ?? 0)명")
                     .font(Typography.body2.font))
-                .skeleton(!viewModel.hasFetched)
+                .skeleton(!hasInitialized)
         }
         .foregroundStyle(.textBlack)
         .padding(.horizontal, Metric.horizontalPadding)
@@ -135,7 +139,7 @@ struct BriefingView: View {
     private var profileSelectionView: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Metric.profileSpacing) {
-                if viewModel.hasFetched {
+                if hasInitialized {
                     ForEach(viewModel.briefing?.kids ?? []) { kid in
                         Button {
                             viewModel.selectKid(kidID: kid.id)
@@ -165,7 +169,7 @@ struct BriefingView: View {
 
     @ViewBuilder
     private var childDetailsView: some View {
-        if let kid = viewModel.selectedKid {
+        if hasInitialized, let kid = viewModel.selectedKid {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Metric.detailsProfileSpacing) {
                     BriefingCompletedProfileView(
@@ -193,7 +197,7 @@ struct BriefingView: View {
             .padding(.top, Metric.detailsTopPadding)
             .padding(.bottom, Metric.detailsBottomPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-        } else if !viewModel.hasFetched {
+        } else if !hasInitialized {
             childDetailsSkeletonView
         }
     }

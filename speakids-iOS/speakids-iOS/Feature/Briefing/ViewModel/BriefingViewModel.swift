@@ -90,6 +90,13 @@ final class BriefingViewModel {
         self.service = service
     }
 
+    func fetchAndSelectInitialKid() async {
+        await fetchDailyBriefings()
+        guard !Task.isCancelled else { return }
+        instruction = ""
+        selectInitialKid()
+    }
+
     @discardableResult
     func fetchDailyBriefings() async -> Bool {
         guard !Task.isCancelled else { return false }

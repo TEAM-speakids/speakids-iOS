@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(AppDependency.self) private var dependency
     @State private var sheetDragOffset: CGFloat = 0
     @State private var voiceInputViewModel: VoiceInputViewModel?
+    @State private var briefingViewModel: BriefingViewModel?
     @State private var confirmedBriefingTarget: BriefingSendTargetModel?
 
     var body: some View {
@@ -44,6 +45,9 @@ struct RootView: View {
             }
         }
         .task {
+            if briefingViewModel == nil {
+                briefingViewModel = BriefingViewModel(service: dependency.briefingService)
+            }
             if AppPreviewConfiguration.isBriefingEnabled {
                 router.selectTab(.briefing)
             }
@@ -113,10 +117,12 @@ struct RootView: View {
         case .home:
             HomeView(viewModel: HomeViewModel(service: dependency.homeService))
         case .briefing:
-            BriefingView(
-                viewModel: BriefingViewModel(service: dependency.briefingService),
-                confirmedTarget: $confirmedBriefingTarget
-            )
+            if let briefingViewModel {
+                BriefingView(
+                    viewModel: briefingViewModel,
+                    confirmedTarget: $confirmedBriefingTarget
+                )
+            }
         case .childList:
             ChildListView(viewModel: ChildListViewModel(service: dependency.childService))
         }

@@ -1223,6 +1223,7 @@ struct BriefingViewModelTests {
         #expect(firstDraft.content.contains("더 간결하게"))
         #expect(viewModel.completeSending(target: firstDraft.target))
         #expect(viewModel.phase == .sent)
+        #expect(viewModel.lastSentKid?.parentRecipientText == "지우의 부모님에게")
         #expect(viewModel.remainingKids.map(\.id) == [2])
 
         viewModel.continueBriefing()
@@ -1236,6 +1237,7 @@ struct BriefingViewModelTests {
         #expect(viewModel.completeSending(target: secondDraft.target))
 
         #expect(viewModel.phase == .allDone)
+        #expect(viewModel.lastSentKid?.parentRecipientText == "하준이의 부모님에게")
         #expect(viewModel.remainingKids.isEmpty)
         #expect(viewModel.sentKidIDs == Set([1, 2]))
         #expect(viewModel.sendTarget == nil)

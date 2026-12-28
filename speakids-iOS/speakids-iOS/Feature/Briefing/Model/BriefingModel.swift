@@ -31,6 +31,15 @@ struct BriefingKidModel: Identifiable {
     var briefingContent: String? {
         briefing.map { BriefingNameFormatter.resolve($0.content, childName: name) }
     }
+
+    var parentRecipientText: String {
+        guard !name.isEmpty else { return "부모님에게" }
+
+        let givenName = String(name.dropFirst())
+        let displayName = givenName.isEmpty ? name : givenName
+        let particle = BriefingNameFormatter.hasFinalConsonant(displayName) ? "이의" : "의"
+        return "\(displayName)\(particle) 부모님에게"
+    }
 }
 
 struct BriefingSummaryItemModel {
@@ -74,10 +83,7 @@ enum BriefingPhaseModel: Equatable {
 
 private enum BriefingNameFormatter {
     static func resolve(_ content: String, childName: String) -> String {
-        let hasFinalConsonant = childName.unicodeScalars.last.map { scalar in
-            (0xAC00...0xD7A3).contains(scalar.value)
-                && (scalar.value - 0xAC00) % 28 != 0
-        } ?? false
+        let hasFinalConsonant = hasFinalConsonant(childName)
 
         return content
             .replacingOccurrences(
@@ -97,5 +103,11 @@ private enum BriefingNameFormatter {
                 with: childName + (hasFinalConsonant ? "과" : "와")
             )
             .replacingOccurrences(of: "{childName}", with: childName)
+    }
+
+    static func hasFinalConsonant(_ name: String) -> Bool {
+        guard let scalar = name.unicodeScalars.last else { return false }
+        return (0xAC00...0xD7A3).contains(scalar.value)
+            && (scalar.value - 0xAC00) % 28 != 0
     }
 }

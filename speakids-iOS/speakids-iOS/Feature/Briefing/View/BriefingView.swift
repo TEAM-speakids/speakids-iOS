@@ -334,7 +334,7 @@ struct BriefingView: View {
     private func sentMessageView(_ kid: BriefingKidModel) -> some View {
         VStack(spacing: Metric.sentMessageSpacing) {
             if isFirstTextVisible {
-                Text("\(kid.name.dropFirst())이의 부모님에게")
+                Text(kid.parentRecipientText)
                     .typography(.header2)
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }

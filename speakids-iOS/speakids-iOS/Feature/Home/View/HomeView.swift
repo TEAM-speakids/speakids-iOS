@@ -50,6 +50,13 @@ struct HomeView: View {
         viewModel.home?.records ?? []
     }
 
+    private var greetingText: String {
+        let greeting = "반갑습니다"
+        let name = viewModel.home?.teacherName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !name.isEmpty else { return greeting }
+        return "\(name) \(greeting)"
+    }
+
     private var backgroundView: some View {
         VStack(spacing: 0) {
             Color.baseWhite
@@ -77,7 +84,7 @@ struct HomeView: View {
                 .foregroundStyle(.textBlack)
                 .padding(.top, Metric.dateTopPadding)
 
-            Text("\(viewModel.home?.teacherName ?? "") 반갑습니다")
+            Text(greetingText)
                 .typography(.header1)
                 .foregroundStyle(.textBlack)
                 .skeleton(!viewModel.hasFetched)

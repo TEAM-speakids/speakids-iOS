@@ -70,7 +70,7 @@ final class ChildDetailViewModel {
         parentPhoneNumber = child.parentPhoneNumber
         relationship = child.relationship
         notes = child.note
-        fetchedNotes = child.note
+        fetchedNotes = child.note.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func updateChild() async -> Bool {

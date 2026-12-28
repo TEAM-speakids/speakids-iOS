@@ -27,10 +27,12 @@ final class ChildDetailViewModel {
     }
 
     private var isSubmitting = false
+    private var fetchedNotes = ""
 
     private var draft: ChildDraftModel? {
         let childName = childName.trimmingCharacters(in: .whitespacesAndNewlines)
         let parentName = parentName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !childName.isEmpty,
               !parentName.isEmpty,
@@ -46,7 +48,8 @@ final class ChildDetailViewModel {
             parentName: parentName,
             parentPhoneNumber: parentPhoneNumber,
             relationship: relationship,
-            note: notes
+            note: notes,
+            isNoteChanged: notes != fetchedNotes
         )
     }
 
@@ -67,6 +70,7 @@ final class ChildDetailViewModel {
         parentPhoneNumber = child.parentPhoneNumber
         relationship = child.relationship
         notes = child.note
+        fetchedNotes = child.note
     }
 
     func updateChild() async -> Bool {

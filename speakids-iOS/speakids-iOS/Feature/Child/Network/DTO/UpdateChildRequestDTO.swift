@@ -11,6 +11,7 @@ struct UpdateChildRequestDTO: Encodable {
     let gender: String?
     let parent: Parent?
     let note: String?
+    let isNoteChanged: Bool
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -26,7 +27,9 @@ struct UpdateChildRequestDTO: Encodable {
         try container.encodeIfPresent(birthDate, forKey: .birthDate)
         try container.encodeIfPresent(gender, forKey: .gender)
         try container.encodeIfPresent(parent, forKey: .parent)
-        try container.encode(note, forKey: .note)
+        if isNoteChanged {
+            try container.encode(note, forKey: .note)
+        }
     }
 }
 

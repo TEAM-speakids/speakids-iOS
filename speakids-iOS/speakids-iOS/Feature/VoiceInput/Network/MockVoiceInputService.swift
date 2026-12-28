@@ -12,7 +12,7 @@ final class MockVoiceInputService {
     private var audioLevelTask: Task<Void, Never>?
 }
 
-extension MockVoiceInputService: VoiceInputServiceProtocol {
+extension MockVoiceInputService: VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool {
         true
     }
@@ -43,15 +43,17 @@ extension MockVoiceInputService: VoiceInputServiceProtocol {
         return VoiceInputModel(transcripts: stream, audioLevels: audioLevels)
     }
 
-    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
-        Sample.words.joined(separator: Sample.separator)
-    }
-
     func stopRecognition() {
         recognitionTask?.cancel()
         recognitionTask = nil
         audioLevelTask?.cancel()
         audioLevelTask = nil
+    }
+}
+
+extension MockVoiceInputService: VoiceInputTranscriptionServiceProtocol {
+    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
+        Sample.words.joined(separator: Sample.separator)
     }
 }
 

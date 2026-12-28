@@ -8,11 +8,15 @@
 import AVFoundation
 import Speech
 
-protocol VoiceInputServiceProtocol {
+protocol VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool
     func startRecognition(contextualStrings: [String]) throws -> VoiceInputModel
-    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String
     func stopRecognition()
+}
+
+protocol VoiceInputTranscriptionServiceProtocol {
+    func requestAuthorization() async -> Bool
+    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String
 }
 
 enum VoiceInputError: Error {
@@ -30,7 +34,7 @@ final class VoiceInputService {
     private var audioLevelContinuation: AsyncStream<Float>.Continuation?
 }
 
-extension VoiceInputService: VoiceInputServiceProtocol {
+extension VoiceInputService: VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool {
         guard await Self.requestSpeechAuthorization() else { return false }
         return await AVAudioApplication.requestRecordPermission()
@@ -67,17 +71,6 @@ extension VoiceInputService: VoiceInputServiceProtocol {
         return VoiceInputModel(transcripts: stream, audioLevels: audioLevels)
     }
 
-    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
-        guard let speechRecognizer, speechRecognizer.isAvailable else {
-            throw VoiceInputError.recognizerUnavailable
-        }
-
-        let request = SFSpeechURLRecognitionRequest(url: url)
-        request.shouldReportPartialResults = false
-        request.contextualStrings = contextualStrings
-        return try await Self.transcribe(request, with: speechRecognizer)
-    }
-
     func stopRecognition() {
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: Constant.bus)
@@ -94,14 +87,24 @@ extension VoiceInputService: VoiceInputServiceProtocol {
     }
 }
 
+extension VoiceInputService: VoiceInputTranscriptionServiceProtocol {
+    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
+        guard let speechRecognizer, speechRecognizer.isAvailable else {
+            throw VoiceInputError.recognizerUnavailable
+        }
+
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.shouldReportPartialResults = false
+        request.contextualStrings = contextualStrings
+        return try await Self.transcribe(request, with: speechRecognizer)
+    }
+}
+
 private extension VoiceInputService {
     enum Constant {
         static let localeIdentifier = "ko-KR"
         nonisolated static let bus: AVAudioNodeBus = 0
         nonisolated static let bufferSize: AVAudioFrameCount = 1024
-        nonisolated static let minimumDecibel: Float = -45
-        nonisolated static let maximumDecibel: Float = -25
-        nonisolated static let minimumAmplitude: Float = 1e-7
     }
 
     func startAudioEngine(
@@ -173,17 +176,10 @@ private extension VoiceInputService {
     }
 
     nonisolated static func audioLevel(of buffer: AVAudioPCMBuffer) -> Float {
-        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
-
-        let frameCount = Int(buffer.frameLength)
-        var sumOfSquares: Float = 0
-        for index in 0..<frameCount {
-            sumOfSquares += samples[index] * samples[index]
-        }
-        let rms = (sumOfSquares / Float(frameCount)).squareRoot()
-        let decibel = 20 * log10(max(rms, Constant.minimumAmplitude))
-        let range = Constant.maximumDecibel - Constant.minimumDecibel
-        return min(max((decibel - Constant.minimumDecibel) / range, 0), 1)
+        guard let samples = buffer.floatChannelData?[0] else { return 0 }
+        return VoiceInputModel.audioLevel(
+            of: UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength))
+        )
     }
 
     nonisolated static func makeRecognitionTask(
@@ -203,7 +199,16 @@ private extension VoiceInputService {
 }
 
 extension AppDependency {
-    var voiceInputService: any VoiceInputServiceProtocol {
+    var voiceInputRecognitionService: any VoiceInputRecognitionServiceProtocol {
+        switch mode {
+        case .live:
+            return VoiceInputService()
+        case .mock:
+            return MockVoiceInputService()
+        }
+    }
+
+    var voiceInputTranscriptionService: any VoiceInputTranscriptionServiceProtocol {
         switch mode {
         case .live:
             return VoiceInputService()

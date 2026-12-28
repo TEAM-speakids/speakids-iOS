@@ -13,13 +13,13 @@ import WatchConnectivity
 final class WatchSyncReceiver: NSObject {
     private(set) var careRecordSavedCount = 0
 
-    private let voiceInputService: any VoiceInputServiceProtocol
+    private let voiceInputService: any VoiceInputTranscriptionServiceProtocol
     private let careRecordService: any CareRecordServiceProtocol
     private let childService: any ChildServiceProtocol
     private let notificationService: any LocalNotificationServiceProtocol
 
     init(
-        voiceInputService: any VoiceInputServiceProtocol,
+        voiceInputService: any VoiceInputTranscriptionServiceProtocol,
         careRecordService: any CareRecordServiceProtocol,
         childService: any ChildServiceProtocol,
         notificationService: any LocalNotificationServiceProtocol

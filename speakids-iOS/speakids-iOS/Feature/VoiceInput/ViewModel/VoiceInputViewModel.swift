@@ -18,12 +18,12 @@ final class VoiceInputViewModel {
     private var transcriptTask: Task<Void, Never>?
     private var audioLevelTask: Task<Void, Never>?
 
-    private let service: any VoiceInputServiceProtocol
+    private let service: any VoiceInputRecognitionServiceProtocol
     private let careRecordService: any CareRecordServiceProtocol
     private let childService: any ChildServiceProtocol
 
     init(
-        service: any VoiceInputServiceProtocol,
+        service: any VoiceInputRecognitionServiceProtocol,
         careRecordService: any CareRecordServiceProtocol,
         childService: any ChildServiceProtocol
     ) {

@@ -24,7 +24,7 @@ struct SpeakidsApp: App {
         _dependency = State(initialValue: dependency)
         _notificationService = State(initialValue: notificationService)
         let watchSyncReceiver = WatchSyncReceiver(
-            voiceInputService: dependency.voiceInputService,
+            voiceInputService: dependency.voiceInputTranscriptionService,
             careRecordService: dependency.careRecordService,
             childService: dependency.childService,
             notificationService: notificationService

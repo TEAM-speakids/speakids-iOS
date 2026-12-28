@@ -1,5 +1,5 @@
 //
-//  HomeMemoCard.swift
+//  HomeMemoCardView.swift
 //  speakids-iOS
 //
 //  Created by dayeon on 11/22/26.
@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct HomeMemoCard: View {
+struct HomeMemoCardView: View {
     private let kind: HomeMemoCardKind
     private let action: () -> Void
 
@@ -40,9 +40,11 @@ struct HomeMemoCard: View {
     }
 }
 
-private enum Metric {
-    static let height: CGFloat = 111
-    static let cornerRadius: CGFloat = 28
-    static let iconSize: CGFloat = 34
-    static let shadowRadius: CGFloat = 4.5
+private extension HomeMemoCardView {
+    enum Metric {
+        static let height: CGFloat = 111
+        static let cornerRadius: CGFloat = 28
+        static let iconSize: CGFloat = 34
+        static let shadowRadius: CGFloat = 4.5
+    }
 }

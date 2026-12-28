@@ -5,7 +5,6 @@
 //  Created by h2e on 12/28/26.
 //
 
-import Foundation
 import Testing
 
 @testable import speakids_iOS
@@ -168,7 +167,7 @@ private final class FakeVoiceInputService {
     }
 }
 
-extension FakeVoiceInputService: VoiceInputServiceProtocol {
+extension FakeVoiceInputService: VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool {
         isAuthorized
     }
@@ -183,10 +182,6 @@ extension FakeVoiceInputService: VoiceInputServiceProtocol {
         self.transcriptContinuation = transcriptContinuation
         self.audioLevelContinuation = audioLevelContinuation
         return VoiceInputModel(transcripts: transcripts, audioLevels: audioLevels)
-    }
-
-    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
-        throw TestError.unused
     }
 
     func stopRecognition() {

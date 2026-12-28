@@ -8,11 +8,15 @@
 import AVFoundation
 import Speech
 
-protocol VoiceInputServiceProtocol {
+protocol VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool
     func startRecognition(contextualStrings: [String]) throws -> VoiceInputModel
-    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String
     func stopRecognition()
+}
+
+protocol VoiceInputTranscriptionServiceProtocol {
+    func requestAuthorization() async -> Bool
+    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String
 }
 
 enum VoiceInputError: Error {
@@ -30,7 +34,7 @@ final class VoiceInputService {
     private var audioLevelContinuation: AsyncStream<Float>.Continuation?
 }
 
-extension VoiceInputService: VoiceInputServiceProtocol {
+extension VoiceInputService: VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool {
         guard await Self.requestSpeechAuthorization() else { return false }
         return await AVAudioApplication.requestRecordPermission()
@@ -67,17 +71,6 @@ extension VoiceInputService: VoiceInputServiceProtocol {
         return VoiceInputModel(transcripts: stream, audioLevels: audioLevels)
     }
 
-    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
-        guard let speechRecognizer, speechRecognizer.isAvailable else {
-            throw VoiceInputError.recognizerUnavailable
-        }
-
-        let request = SFSpeechURLRecognitionRequest(url: url)
-        request.shouldReportPartialResults = false
-        request.contextualStrings = contextualStrings
-        return try await Self.transcribe(request, with: speechRecognizer)
-    }
-
     func stopRecognition() {
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: Constant.bus)
@@ -91,6 +84,19 @@ extension VoiceInputService: VoiceInputServiceProtocol {
             false,
             options: .notifyOthersOnDeactivation
         )
+    }
+}
+
+extension VoiceInputService: VoiceInputTranscriptionServiceProtocol {
+    func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
+        guard let speechRecognizer, speechRecognizer.isAvailable else {
+            throw VoiceInputError.recognizerUnavailable
+        }
+
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.shouldReportPartialResults = false
+        request.contextualStrings = contextualStrings
+        return try await Self.transcribe(request, with: speechRecognizer)
     }
 }
 
@@ -203,7 +209,16 @@ private extension VoiceInputService {
 }
 
 extension AppDependency {
-    var voiceInputService: any VoiceInputServiceProtocol {
+    var voiceInputRecognitionService: any VoiceInputRecognitionServiceProtocol {
+        switch mode {
+        case .live:
+            return VoiceInputService()
+        case .mock:
+            return MockVoiceInputService()
+        }
+    }
+
+    var voiceInputTranscriptionService: any VoiceInputTranscriptionServiceProtocol {
         switch mode {
         case .live:
             return VoiceInputService()

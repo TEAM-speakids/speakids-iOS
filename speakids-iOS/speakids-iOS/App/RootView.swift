@@ -10,6 +10,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppRouter.self) private var router
     @Environment(AppDependency.self) private var dependency
+    @Environment(ToastPresenter.self) private var toastPresenter
     @State private var sheetDragOffset: CGFloat = 0
     @State private var voiceInputViewModel: VoiceInputViewModel?
     @State private var briefingViewModel: BriefingViewModel?
@@ -33,9 +34,16 @@ struct RootView: View {
         .overlay {
             sheetOverlayView
         }
+        .overlay(alignment: .top) {
+            toastOverlayView
+        }
         .animation(
             .easeOut(duration: Metric.sheetAnimationDuration),
             value: router.presentedSheet
+        )
+        .animation(
+            .easeOut(duration: Metric.toastAnimationDuration),
+            value: toastPresenter.message
         )
         .onChange(of: router.selectedTab) { _, tab in
             guard tab != .briefing else { return }
@@ -75,6 +83,15 @@ struct RootView: View {
         .onChange(of: router.presentedSheet) { _, sheet in
             guard sheet != nil else { return }
             sheetDragOffset = 0
+        }
+    }
+
+    @ViewBuilder
+    private var toastOverlayView: some View {
+        if let message = toastPresenter.message {
+            ToastView(message: message)
+                .padding(.top, Metric.toastTopPadding)
+                .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
@@ -243,5 +260,7 @@ private extension RootView {
         static let modalDimOpacity: Double = 0.65
         static let sheetDismissDistance: CGFloat = 100
         static let sheetAnimationDuration: Double = 0.25
+        static let toastTopPadding: CGFloat = 8
+        static let toastAnimationDuration: Double = 0.25
     }
 }

@@ -57,7 +57,8 @@ xcodebuild -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-watchOS
 ```
 
 - 워치 빌드는 워치 코드(`speakids-iOS/speakids-watchOS/`)나 워치와 같이 쓰는 파일을 고쳤을 때 확인합니다.
-- 같이 쓰는 파일: `Core/Network`, `Feature/CareRecord`, `App/AppDependency.swift`, `Core/Extension/Font+.swift`, Pretendard 폰트. 이 파일들에 워치에 없는 API를 쓰면 워치 빌드가 깨집니다.
+- 같이 쓰는 파일: `Core/Network`, `Feature/CareRecord`, `App/AppDependency.swift`, `Core/Extension/Font+.swift`, Pretendard 폰트. 이 파일들에 워치에 없는 API나 타입을 쓰면 워치 빌드가 깨집니다.
+- 같이 쓰는 타입에 아이폰에서만 쓰는 기능을 더할 때는 그 파일을 고치지 않고 `Core/Extension`에 extension 파일을 따로 만듭니다. (`CareRecordServiceProtocol+.swift`)
 - 같이 쓸 파일을 늘리려면 Xcode에서 그 파일의 Target Membership에 `speakids-watchOS`를 체크합니다.
 
 테스트는 아래 명령으로 실행합니다.
@@ -69,7 +70,10 @@ xcodebuild test -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-iO
 - 테스트는 `speakids-iOS/speakids-iOSTests/`에 앱과 같은 폴더 구조로 둡니다. (`Feature/Home/HomeMapperTests.swift`)
 - Swift Testing(`import Testing`, `@Test`, `#expect`)을 쓰고, 앱 코드는 `@testable import speakids_iOS`로 가져옵니다.
 - 파일과 타입 이름은 `<대상 타입>Tests`입니다.
-- 서버에 실제로 요청하지 않습니다. Service는 Mock을 넣어 테스트합니다.
+- 서버에 실제로 요청하지 않습니다. Service 자리에는 테스트용 대역을 넣습니다. 앱의 `Mock<기능>Service`는 화면 확인용이므로 테스트에 쓰지 않습니다.
+- 대역 이름은 역할에 맞춥니다: `Spy~`(받은 요청을 기록), `Stub~`(정해 둔 값을 반환), `Fake~`(테스트가 흐름을 직접 조종).
+- 두 개 이상의 테스트 파일에서 쓰는 대역과 도우미는 `speakids-iOSTests/Support/`에 둡니다. 한 파일에서만 쓰면 그 파일 안에 `private`으로 둡니다.
+- 기다려야 하는 비동기 동작은 `sleep` 대신 `Support/WaitUntil.swift`의 `waitUntil`을 씁니다.
 
 ## 3. 폴더와 이름
 
@@ -132,8 +136,11 @@ speakids-iOS/speakids-iOS/
 - `@State`, `@FocusState`는 항상 `private`으로 선언합니다.
 - ViewModel의 값을 읽어 그리기만 합니다. 네트워크 호출과 데이터 가공을 두지 않습니다.
 - ViewModel을 직접 만들지 않고 `init`으로 받습니다.
-- 첫 데이터 요청은 `.task`에서 합니다. 받아 오는 동안은 `SkeletonBox`나 `.skeleton(_:)`으로 자리 표시를 보여 주고, 데이터가 없으면 빈 상태로 둡니다.
-- 실패 화면을 만들지 않습니다. `ProgressView`, "다시 시도" 버튼, 에러 문구를 넣지 않습니다.
+- 첫 데이터 요청은 `.task`에서 합니다. 받아 오는 동안은 `SkeletonBox`나 `.skeleton(_:)`으로 자리 표시를 보여 줍니다.
+- 받아 온 목록이 비어 있으면 안내 문구를 보여 줍니다. 요청이 실패한 경우에는 빈 목록 안내를 보여 주지 않습니다.
+- 실패 화면을 만들지 않습니다. `ProgressView`, "다시 시도" 버튼, 화면에 고정된 에러 문구를 넣지 않습니다.
+- 저장 같은 사용자 동작이나 화면에 꼭 필요한 요청이 실패하면 토스트로 알립니다. `@Environment(ToastPresenter.self)`로 받아 `show(_:)`를 호출하고, 토스트를 그리는 코드는 `RootView`에만 둡니다.
+- 토스트와 빈 목록 안내 문구는 View의 `Title` enum에 둡니다.
 - `#Preview`는 커밋하지 않습니다.
 
 ### ViewModel
@@ -143,6 +150,7 @@ speakids-iOS/speakids-iOS/
 - 받아 온 데이터는 프로퍼티로 둡니다. 하나짜리는 옵셔널, 목록은 빈 배열로 시작합니다.
 - 로딩·실패 상태(`State` enum, `isLoading`, `errorMessage`)를 만들지 않습니다. 스켈레톤은 `private(set) var hasFetched = false` 하나로 정하고, 첫 요청이 끝나면 성공이든 실패든 `true`로 바꿉니다.
 - 요청이 실패하면 기존 값을 그대로 둡니다.
+- 실패는 반환값(`Bool`)이나 상태 값으로 View에 알립니다. 문구와 `ToastPresenter`를 ViewModel에 두지 않습니다.
 - View가 읽기만 하는 값은 `private(set)`으로 선언합니다.
 - `~ServiceProtocol`에만 의존합니다. `BaseService`, `Endpoint`, DTO, Mapper를 직접 쓰지 않습니다.
 
@@ -194,7 +202,8 @@ speakids-iOS/speakids-iOS/
 
 유형: `feat`(새 기능), `design`(화면·UI), `fix`(버그), `hotfix`(급한 치명적 버그), `refactor`(동작을 바꾸지 않는 구조 개선), `docs`(문서), `chore`(설정·의존성). API 연결은 `feat`에 `API` 라벨을 더합니다.
 
-- 이슈를 먼저 만들고, 최신 `main`에서 브랜치를 만들어 `main`으로 PR을 보냅니다. `develop`은 쓰지 않습니다.
+- 이슈를 먼저 만들고, 최신 `develop`에서 브랜치를 만들어 `develop`으로 PR을 보냅니다. `main`에는 직접 작업하지 않습니다.
+- 아직 머지되지 않은 다른 브랜치의 코드가 필요하면 그 브랜치를 병합해 작업하고, 먼저 머지된 뒤에 PR을 엽니다.
 - 서로 다른 목적의 변경은 커밋을 나눕니다. 빌드가 실패하는 상태로 커밋하지 않습니다.
 - 사용자가 요청할 때만 커밋하고 푸시합니다.
 - 커밋 메시지와 PR 설명에 에이전트 관련 문구(Co-Authored-By, "Generated with ..." 등)를 넣지 않습니다.

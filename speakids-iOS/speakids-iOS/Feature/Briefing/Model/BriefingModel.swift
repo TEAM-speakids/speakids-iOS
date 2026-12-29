@@ -70,6 +70,12 @@ struct BriefingMessageDraftModel {
     let content: String
 }
 
+enum BriefingMessageResultModel {
+    case sent
+    case cancelled
+    case failed
+}
+
 struct BriefingPreparationKeyModel: Equatable {
     let date: String
     let kidID: Int

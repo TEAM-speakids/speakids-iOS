@@ -429,11 +429,10 @@ struct BriefingView: View {
     }
 
     private func handleMessageResult(
-        _ result: BriefingMessageComposeResult,
+        _ result: BriefingMessageResultModel,
         target: BriefingSendTargetModel
     ) {
-        guard case .sent = result,
-              viewModel.completeSending(target: target),
+        guard viewModel.handleMessageResult(result, target: target),
               viewModel.phase == .sent
         else { return }
 

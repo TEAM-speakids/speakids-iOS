@@ -9,6 +9,7 @@ import SwiftUI
 
 struct VoiceInputView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(ToastPresenter.self) private var toastPresenter
     @Environment(WatchSyncReceiver.self) private var watchSyncReceiver
 
     @State private var viewModel: VoiceInputViewModel
@@ -76,7 +77,10 @@ struct VoiceInputView: View {
 
             FullWidthButton(title: Title.complete) {
                 Task {
-                    guard await viewModel.completeRecording() else { return }
+                    guard await viewModel.completeRecording() else {
+                        toastPresenter.show(Title.saveFailure)
+                        return
+                    }
                     watchSyncReceiver.markCareRecordSaved()
                 }
                 router.dismissSheet()
@@ -132,5 +136,6 @@ private extension VoiceInputView {
         static let listeningSuffix = "님의 기록을 듣고있어요."
         static let cancel = "중단"
         static let complete = "완료"
+        static let saveFailure = "기록을 저장하지 못했어요."
     }
 }

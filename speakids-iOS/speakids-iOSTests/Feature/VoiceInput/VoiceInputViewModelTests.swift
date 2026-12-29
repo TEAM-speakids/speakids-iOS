@@ -97,6 +97,23 @@ struct VoiceInputViewModelTests {
     }
 
     @Test
+    func reportsFailureWhenSavingFails() async {
+        let careRecordService = SpyCareRecordService(failingChildIDs: [jiwoo.id])
+        let viewModel = VoiceInputViewModel(
+            service: voiceService,
+            careRecordService: careRecordService,
+            childService: StubChildService(children: [jiwoo])
+        )
+
+        await viewModel.startRecording()
+        voiceService.sendTranscript("지우가 밥을 먹었어요")
+        let isSaved = await viewModel.completeRecording()
+
+        #expect(!isSaved)
+        #expect(careRecordService.drafts.count == 1)
+    }
+
+    @Test
     func clearsTranscriptWhenRecordingStartsAgain() async {
         let viewModel = makeViewModel(voiceService: voiceService)
 

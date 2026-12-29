@@ -163,6 +163,7 @@ private final class SuspendedCareRecordService {
 extension SuspendedCareRecordService: CareRecordServiceProtocol {
     func createCareRecords(_ draft: CareRecordDraftModel) async throws -> [CareRecordModel] {
         requestCount += 1
+        guard requestCount == 1 else { return [] }
         await withCheckedContinuation { continuation in
             self.continuation = continuation
         }

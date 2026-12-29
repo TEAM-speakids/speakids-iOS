@@ -9,6 +9,7 @@ import SwiftUI
 
 struct RecordInputView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(ToastPresenter.self) private var toastPresenter
 
     @State private var viewModel: RecordInputViewModel
     @State private var isKeyboardVisible = false
@@ -46,6 +47,8 @@ struct RecordInputView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await viewModel.fetchChildren()
+            guard !viewModel.hasFetchedChildren else { return }
+            toastPresenter.show(Title.fetchFailure)
         }
     }
 
@@ -74,7 +77,8 @@ struct RecordInputView: View {
             DropdownField(
                 selection: $viewModel.selectedChild,
                 options: viewModel.children,
-                placeholder: Title.childPlaceholder
+                placeholder: Title.childPlaceholder,
+                emptyMessage: viewModel.hasFetchedChildren ? Title.childEmpty : nil
             ) { child in
                 child.name
             }
@@ -140,7 +144,10 @@ struct RecordInputView: View {
 
     private func saveRecord() {
         Task {
-            guard await viewModel.saveRecord() else { return }
+            guard await viewModel.saveRecord() else {
+                toastPresenter.show(Title.saveFailure)
+                return
+            }
             router.pop()
         }
     }
@@ -170,9 +177,12 @@ private extension RecordInputView {
         static let navigation = "기록 입력"
         static let child = "아이 선택"
         static let childPlaceholder = "아이를 선택해주세요."
+        static let childEmpty = "등록된 아이가 없어요."
         static let category = "돌봄 카테고리"
         static let content = "돌봄 내용"
         static let contentDescription = "기록하고 싶은 내용을 입력하세요"
         static let save = "저장"
+        static let saveFailure = "기록을 저장하지 못했어요."
+        static let fetchFailure = "아이 목록을 불러오지 못했어요."
     }
 }

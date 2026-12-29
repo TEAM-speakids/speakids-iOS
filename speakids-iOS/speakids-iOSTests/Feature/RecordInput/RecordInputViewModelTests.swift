@@ -108,12 +108,41 @@ struct RecordInputViewModelTests {
     }
 
     @Test
+    func cannotSaveWhileSaving() async {
+        let careRecordService = SuspendedCareRecordService()
+        let viewModel = makeFilledViewModel(careRecordService: careRecordService)
+
+        let save = Task {
+            await viewModel.saveRecord()
+        }
+        await waitUntil { careRecordService.requestCount == 1 }
+        let canSaveWhileSaving = viewModel.canSave
+        careRecordService.finish()
+        _ = await save.value
+
+        #expect(!canSaveWhileSaving)
+        #expect(viewModel.canSave)
+    }
+
+    @Test
     func fetchesChildren() async {
         let viewModel = makeViewModel()
 
         await viewModel.fetchChildren()
 
         #expect(viewModel.children == [jiwoo])
+        #expect(viewModel.hasFetchedChildren)
+    }
+
+    @Test
+    func doesNotMarkChildrenFetchedWhenFetchingFails() async {
+        let viewModel = makeViewModel()
+
+        childService.isFailing = true
+        await viewModel.fetchChildren()
+
+        #expect(viewModel.children.isEmpty)
+        #expect(!viewModel.hasFetchedChildren)
     }
 
     @Test

@@ -14,6 +14,7 @@ struct DropdownField<Option: Hashable>: View {
     private let title: String?
     private let options: [Option]
     private let placeholder: String
+    private let emptyMessage: String?
     private let optionTitle: (Option) -> String
 
     init(
@@ -21,12 +22,14 @@ struct DropdownField<Option: Hashable>: View {
         selection: Binding<Option?>,
         options: [Option],
         placeholder: String = "선택해 주세요",
+        emptyMessage: String? = nil,
         optionTitle: @escaping (Option) -> String
     ) {
         _selection = selection
         self.title = title
         self.options = options
         self.placeholder = placeholder
+        self.emptyMessage = emptyMessage
         self.optionTitle = optionTitle
     }
 
@@ -68,10 +71,25 @@ struct DropdownField<Option: Hashable>: View {
 
     private var optionList: some View {
         VStack(spacing: 0) {
+            if options.isEmpty, let emptyMessage {
+                emptyRow(emptyMessage)
+            }
+
             ForEach(options, id: \.self) { option in
                 optionRow(option)
             }
         }
+    }
+
+    private func emptyRow(_ message: String) -> some View {
+        HStack {
+            Text(message)
+                .font(Typography.body5.font)
+                .foregroundStyle(.disabled200)
+
+            Spacer()
+        }
+        .frame(height: Metric.optionHeight)
     }
 
     private func optionRow(_ option: Option) -> some View {

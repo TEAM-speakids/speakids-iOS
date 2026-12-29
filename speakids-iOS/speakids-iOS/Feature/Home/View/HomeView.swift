@@ -12,6 +12,21 @@ struct HomeView: View {
     @Environment(WatchSyncReceiver.self) private var watchSyncReceiver
     @State private var viewModel: HomeViewModel
 
+    private var children: [HomeChildModel] {
+        viewModel.home?.unrecordedChildren ?? []
+    }
+
+    private var records: [HomeRecordModel] {
+        viewModel.home?.records ?? []
+    }
+
+    private var greetingText: String {
+        let greeting = "반갑습니다"
+        let name = viewModel.home?.teacherName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !name.isEmpty else { return greeting }
+        return "\(name) \(greeting)"
+    }
+
     init(viewModel: HomeViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
@@ -42,14 +57,6 @@ struct HomeView: View {
         }
     }
 
-    private var children: [HomeChildModel] {
-        viewModel.home?.unrecordedChildren ?? []
-    }
-
-    private var records: [HomeRecordModel] {
-        viewModel.home?.records ?? []
-    }
-
     private var backgroundView: some View {
         VStack(spacing: 0) {
             Color.baseWhite
@@ -77,7 +84,7 @@ struct HomeView: View {
                 .foregroundStyle(.textBlack)
                 .padding(.top, Metric.dateTopPadding)
 
-            Text("\(viewModel.home?.teacherName ?? "") 반갑습니다")
+            Text(greetingText)
                 .typography(.header1)
                 .foregroundStyle(.textBlack)
                 .skeleton(!viewModel.hasFetched)
@@ -126,14 +133,14 @@ struct HomeView: View {
 
     private var memoSectionView: some View {
         VStack(alignment: .leading, spacing: Metric.sectionTitleSpacing) {
-            sectionTitle("돌봄 기록 작성하기")
+            sectionTitleView("돌봄 기록 작성하기")
 
             HStack(spacing: Metric.cardSpacing) {
-                HomeMemoCard(kind: .text) {
+                HomeMemoCardView(kind: .text) {
                     router.push(.recordInput)
                 }
 
-                HomeMemoCard(kind: .voice) {
+                HomeMemoCardView(kind: .voice) {
                     router.presentSheet(.voiceInput(teacherName: viewModel.home?.teacherName ?? ""))
                 }
             }
@@ -142,18 +149,13 @@ struct HomeView: View {
 
     private var recordSectionView: some View {
         VStack(alignment: .leading, spacing: Metric.sectionTitleSpacing) {
-            sectionTitle("오늘의 기록")
+            sectionTitleView("오늘의 기록")
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: Metric.recordSpacing) {
                     if viewModel.hasFetched {
                         ForEach(records) { record in
-                            HomeRecordRow(
-                                name: record.childName,
-                                colorID: record.colorID,
-                                time: viewModel.timeText(for: record.recordedAt),
-                                category: record.category
-                            )
+                            recordRowView(record)
                         }
                     } else {
                         ForEach(0..<Metric.skeletonRecordCount, id: \.self) { _ in
@@ -197,7 +199,7 @@ struct HomeView: View {
 
     private var shortcutSectionView: some View {
         VStack(alignment: .leading, spacing: Metric.shortcutTitleSpacing) {
-            sectionTitle("바로가기")
+            sectionTitleView("바로가기")
 
             HStack {
                 Text("오늘 하루 브리핑 작성하기")
@@ -222,10 +224,48 @@ struct HomeView: View {
         }
     }
 
-    private func sectionTitle(_ title: String) -> some View {
+    private func sectionTitleView(_ title: String) -> some View {
         Text(title)
             .typography(.subHeader1)
             .foregroundStyle(.textBlack)
+    }
+    
+    private func recordRowView(_ record: HomeRecordModel) -> some View {
+        HStack(spacing: Metric.recordRowSpacing) {
+            ProfileCard(childID: record.colorID, name: record.childName, size: .small)
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(record.childName)
+                    .typography(.caption2)
+                    .frame(height: Metric.recordNameHeight)
+
+                Text(viewModel.timeText(for: record.recordedAt))
+                    .typography(.body5)
+                    .frame(height: Metric.recordTimeHeight)
+            }
+            .foregroundStyle(.textBlack)
+
+            Spacer()
+
+            labelCheckView(record.category)
+        }
+        .frame(height: Metric.recordRowHeight)
+    }
+    
+    private func labelCheckView(_ category: CareRecordCategoryModel) -> some View {
+        HStack(spacing: Metric.labelSpacing) {
+            Text(category.title)
+                .typography(.caption2)
+                .foregroundStyle(.baseWhite)
+
+            Image(.iconLabelCheck)
+                .resizable()
+                .frame(width: Metric.labelIconSize, height: Metric.labelIconSize)
+        }
+        .padding(.horizontal, Metric.labelHorizontalPadding)
+        .frame(height: Metric.labelHeight)
+        .background(.pointMint100)
+        .clipShape(Capsule())
     }
 }
 
@@ -266,5 +306,13 @@ private extension HomeView {
         static let skeletonTimeWidth: CGFloat = 84
         static let skeletonLabelWidth: CGFloat = 64
         static let skeletonLabelHeight: CGFloat = 26
+        static let recordRowHeight: CGFloat = 42
+        static let recordRowSpacing: CGFloat = 8
+        static let recordNameHeight: CGFloat = 23
+        static let recordTimeHeight: CGFloat = 18
+        static let labelHeight: CGFloat = 42
+        static let labelHorizontalPadding: CGFloat = 8
+        static let labelSpacing: CGFloat = 3
+        static let labelIconSize: CGFloat = 27
     }
 }

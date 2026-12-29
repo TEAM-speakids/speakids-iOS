@@ -49,7 +49,7 @@ struct VoiceInputView: View {
             Text(Title.status)
                 .font(Typography.caption1.font)
 
-            Text("\(teacherName)\(Title.listeningSuffix)")
+            Text(listeningTitle)
                 .font(Typography.header3.font)
         }
         .foregroundStyle(.textBlack)
@@ -83,6 +83,12 @@ struct VoiceInputView: View {
             }
         }
         .padding(.horizontal, Metric.buttonHorizontalPadding)
+    }
+
+    private var listeningTitle: String {
+        let name = teacherName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return Title.listening }
+        return "\(name)\(Title.listeningSuffix)"
     }
 
     private func graphicImage(_ resource: ImageResource) -> some View {
@@ -122,6 +128,7 @@ private extension VoiceInputView {
 
     enum Title {
         static let status = "음성 인식중"
+        static let listening = "기록을 듣고 있어요."
         static let listeningSuffix = "님의 기록을 듣고있어요."
         static let cancel = "중단"
         static let complete = "완료"

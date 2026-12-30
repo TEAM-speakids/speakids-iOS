@@ -199,9 +199,9 @@ struct RootView: View {
                 VoiceInputView(teacherName: teacherName, viewModel: voiceInputViewModel)
             }
         case .childDelete(let child):
-            ChildListDeleteModalView(
+            ChildDeleteView(
                 child: child,
-                viewModel: ChildListDeleteViewModel(
+                viewModel: ChildDeleteViewModel(
                     childID: child.id,
                     service: dependency.childService
                 )
@@ -219,7 +219,7 @@ struct RootView: View {
 
     private func prepareVoiceInput() async {
         let viewModel = VoiceInputViewModel(
-            service: dependency.voiceInputService,
+            service: dependency.voiceInputRecognitionService,
             careRecordService: dependency.careRecordService,
             childService: dependency.childService
         )

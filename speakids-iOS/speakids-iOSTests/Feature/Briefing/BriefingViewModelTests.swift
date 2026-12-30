@@ -1150,19 +1150,44 @@ struct BriefingViewModelTests {
 
     @Test
     func createsDraftForConfirmedKid() async throws {
-        let viewModel = BriefingViewModel(service: MockBriefingService())
+        let firstKid = BriefingKidModel(
+            id: 1,
+            name: "김지우",
+            age: 2,
+            recordCount: 1,
+            summary: [],
+            parent: BriefingParentModel(name: "김OO", phone: "010-1234-5678"),
+            briefing: BriefingMessageModel(id: 5, content: "{childName}은(는) 낮잠을 잤어요.")
+        )
+        let secondKid = BriefingKidModel(
+            id: 2,
+            name: "이하준",
+            age: 3,
+            recordCount: 1,
+            summary: [],
+            parent: BriefingParentModel(name: "이OO", phone: "010-5678-1234"),
+            briefing: BriefingMessageModel(id: 6, content: "{childName}이(가) 간식을 먹었어요.")
+        )
+        let service = BriefingServiceSpy()
+        service.fetchResponse = BriefingModel(
+            date: "2026-12-20",
+            recordedKidNames: [firstKid.name, secondKid.name],
+            kids: [firstKid, secondKid]
+        )
+        let viewModel = BriefingViewModel(service: service)
+
         await viewModel.fetchDailyBriefings()
-        viewModel.selectInitialKid()
+        viewModel.selectKid(kidID: secondKid.id)
 
         let target = try #require(viewModel.sendTarget)
         let draft = try #require(viewModel.messageDraft(for: target))
 
-        #expect(target.kidID == 1)
-        #expect(target.kidName == "김지우")
-        #expect(target.briefingID == 5)
+        #expect(target.kidID == 2)
+        #expect(target.kidName == "이하준")
+        #expect(target.briefingID == 6)
         #expect(draft.target == target)
-        #expect(draft.recipient == viewModel.selectedKid?.parent?.phone)
-        #expect(draft.content == viewModel.selectedKid?.briefingContent)
+        #expect(draft.recipient == "010-5678-1234")
+        #expect(draft.content == "이하준이 간식을 먹었어요.")
     }
 
     @Test
@@ -1212,6 +1237,27 @@ struct BriefingViewModelTests {
         #expect(viewModel.isSent(kidID: 1))
         #expect(!viewModel.isSent(kidID: 2))
         #expect(viewModel.lastSentKidID == 1)
+    }
+
+    @Test
+    func ignoresDuplicateSendCompletionForSameDraft() async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+        await viewModel.fetchAndSelectInitialKid()
+        let target = try #require(viewModel.sendTarget)
+        let draft = try #require(viewModel.messageDraft(for: target))
+
+        let isCompleted = viewModel.completeSending(target: draft.target)
+        try #require(isCompleted)
+        viewModel.continueBriefing()
+
+        let isDuplicateCompleted = viewModel.completeSending(target: draft.target)
+
+        #expect(!isDuplicateCompleted)
+        #expect(viewModel.selectedKidID == 2)
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.sentKidIDs == [1])
+        #expect(viewModel.lastSentKidID == 1)
+        #expect(viewModel.remainingKids.map(\.id) == [2])
     }
 
     @Test

@@ -13,13 +13,13 @@ import WatchConnectivity
 final class WatchSyncReceiver: NSObject {
     private(set) var careRecordSavedCount = 0
 
-    private let voiceInputService: any VoiceInputServiceProtocol
+    private let voiceInputService: any VoiceInputTranscriptionServiceProtocol
     private let careRecordService: any CareRecordServiceProtocol
     private let childService: any ChildServiceProtocol
     private let notificationService: any LocalNotificationServiceProtocol
 
     init(
-        voiceInputService: any VoiceInputServiceProtocol,
+        voiceInputService: any VoiceInputTranscriptionServiceProtocol,
         careRecordService: any CareRecordServiceProtocol,
         childService: any ChildServiceProtocol,
         notificationService: any LocalNotificationServiceProtocol
@@ -62,7 +62,7 @@ final class WatchSyncReceiver: NSObject {
 
     private func createCareRecords(fromRecordingAt url: URL) async -> [CareRecordModel]? {
         let children = (try? await childService.fetchChildren(keyword: nil)) ?? []
-        guard await voiceInputService.requestAuthorization(),
+        guard await voiceInputService.requestTranscriptionAuthorization(),
               let text = try? await voiceInputService.transcribeRecording(
                 at: url,
                 contextualStrings: children.flatMap(\.recognitionHints)

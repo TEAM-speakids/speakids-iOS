@@ -77,36 +77,3 @@ struct CareRecordServiceProtocolTests {
         #expect(records.isEmpty)
     }
 }
-
-private final class SpyCareRecordService {
-    private(set) var drafts: [CareRecordDraftModel] = []
-
-    private let failingChildIDs: Set<Int>
-
-    init(failingChildIDs: Set<Int> = []) {
-        self.failingChildIDs = failingChildIDs
-    }
-}
-
-extension SpyCareRecordService: CareRecordServiceProtocol {
-    func createCareRecords(_ draft: CareRecordDraftModel) async throws -> [CareRecordModel] {
-        drafts.append(draft)
-
-        guard let childID = draft.childID, !failingChildIDs.contains(childID) else {
-            throw SpyError.failed
-        }
-        return [
-            CareRecordModel(
-                id: childID,
-                childID: childID,
-                childName: "",
-                category: draft.category,
-                recordedAt: nil
-            )
-        ]
-    }
-}
-
-private enum SpyError: Error {
-    case failed
-}

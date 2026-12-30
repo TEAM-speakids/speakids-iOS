@@ -219,7 +219,7 @@ struct RootView: View {
 
     private func prepareVoiceInput() async {
         let viewModel = VoiceInputViewModel(
-            service: dependency.voiceInputService,
+            service: dependency.voiceInputRecognitionService,
             careRecordService: dependency.careRecordService,
             childService: dependency.childService
         )

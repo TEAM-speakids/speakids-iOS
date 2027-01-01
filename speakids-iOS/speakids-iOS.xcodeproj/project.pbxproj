@@ -29,6 +29,13 @@
 			remoteGlobalIDString = 940CF21130AF390600CB7472;
 			remoteInfo = "speakids-iOS";
 		};
+		94C170000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 940CF20A30AF390600CB7472 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 940CFCC230B222E900CB7472;
+			remoteInfo = "speakids-watchOS";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -48,6 +55,7 @@
 		940CF22130AF390700CB7472 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		940CFCC330B222E900CB7472 /* speakids-watchOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "speakids-watchOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		94B170000000000000000002 /* speakids-iOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "speakids-iOSTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		94C170000000000000000002 /* speakids-watchOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "speakids-watchOSTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -115,6 +123,11 @@
 			path = "speakids-iOSTests";
 			sourceTree = "<group>";
 		};
+		94C170000000000000000003 /* speakids-watchOSTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "speakids-watchOSTests";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,6 +150,11 @@
 			files = (
 			);
 		};
+		94C170000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -147,6 +165,7 @@
 				940CF21430AF390600CB7472 /* speakids-iOS */,
 				940CFCC430B222E900CB7472 /* speakids-watchOS */,
 				94B170000000000000000003 /* speakids-iOSTests */,
+				94C170000000000000000003 /* speakids-watchOSTests */,
 				940CF21330AF390600CB7472 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -157,6 +176,7 @@
 				940CF21230AF390600CB7472 /* speakids-iOS.app */,
 				940CFCC330B222E900CB7472 /* speakids-watchOS.app */,
 				94B170000000000000000002 /* speakids-iOSTests.xctest */,
+				94C170000000000000000002 /* speakids-watchOSTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -233,6 +253,27 @@
 			productReference = 94B170000000000000000002 /* speakids-iOSTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		94C170000000000000000001 /* speakids-watchOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 94C17000000000000000000B /* Build configuration list for PBXNativeTarget "speakids-watchOSTests" */;
+			buildPhases = (
+				94C170000000000000000004 /* Sources */,
+				94C170000000000000000005 /* Frameworks */,
+				94C170000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				94C170000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				94C170000000000000000003 /* speakids-watchOSTests */,
+			);
+			name = "speakids-watchOSTests";
+			productName = "speakids-watchOSTests";
+			productReference = 94C170000000000000000002 /* speakids-watchOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -252,6 +293,10 @@
 					94B170000000000000000001 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 940CF21130AF390600CB7472;
+					};
+					94C170000000000000000001 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 940CFCC230B222E900CB7472;
 					};
 				};
 			};
@@ -277,6 +322,7 @@
 				940CF21130AF390600CB7472 /* speakids-iOS */,
 				940CFCC230B222E900CB7472 /* speakids-watchOS */,
 				94B170000000000000000001 /* speakids-iOSTests */,
+				94C170000000000000000001 /* speakids-watchOSTests */,
 			);
 		};
 /* End PBXProject section */
@@ -293,6 +339,11 @@
 			);
 		};
 		94B170000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		94C170000000000000000006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -315,6 +366,11 @@
 			files = (
 			);
 		};
+		94C170000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -327,6 +383,11 @@
 			isa = PBXTargetDependency;
 			target = 940CF21130AF390600CB7472 /* speakids-iOS */;
 			targetProxy = 94B170000000000000000007 /* PBXContainerItemProxy */;
+		};
+		94C170000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 940CFCC230B222E900CB7472 /* speakids-watchOS */;
+			targetProxy = 94C170000000000000000007 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -638,6 +699,52 @@
 			};
 			name = Release;
 		};
+		94C170000000000000000009 /* Debug configuration for PBXNativeTarget "speakids-watchOSTests" */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 940CF22130AF390700CB7472 /* Config.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/speakids-watchOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/speakids-watchOS";
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		94C17000000000000000000A /* Release configuration for PBXNativeTarget "speakids-watchOSTests" */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 940CF22130AF390700CB7472 /* Config.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/speakids-watchOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/speakids-watchOS";
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -670,6 +777,14 @@
 			buildConfigurations = (
 				94B170000000000000000009 /* Debug configuration for PBXNativeTarget "speakids-iOSTests" */,
 				94B17000000000000000000A /* Release configuration for PBXNativeTarget "speakids-iOSTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		94C17000000000000000000B /* Build configuration list for PBXNativeTarget "speakids-watchOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				94C170000000000000000009 /* Debug configuration for PBXNativeTarget "speakids-watchOSTests" */,
+				94C17000000000000000000A /* Release configuration for PBXNativeTarget "speakids-watchOSTests" */,
 			);
 			defaultConfigurationName = Release;
 		};

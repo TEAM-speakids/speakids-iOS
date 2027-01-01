@@ -15,7 +15,7 @@ protocol VoiceInputRecognitionServiceProtocol {
 }
 
 protocol VoiceInputTranscriptionServiceProtocol {
-    func requestAuthorization() async -> Bool
+    func requestTranscriptionAuthorization() async -> Bool
     func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String
 }
 
@@ -36,7 +36,7 @@ final class VoiceInputService {
 
 extension VoiceInputService: VoiceInputRecognitionServiceProtocol {
     func requestAuthorization() async -> Bool {
-        guard await Self.requestSpeechAuthorization() else { return false }
+        guard await requestTranscriptionAuthorization() else { return false }
         return await AVAudioApplication.requestRecordPermission()
     }
 
@@ -88,6 +88,10 @@ extension VoiceInputService: VoiceInputRecognitionServiceProtocol {
 }
 
 extension VoiceInputService: VoiceInputTranscriptionServiceProtocol {
+    func requestTranscriptionAuthorization() async -> Bool {
+        await Self.requestSpeechAuthorization()
+    }
+
     func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
         guard let speechRecognizer, speechRecognizer.isAvailable else {
             throw VoiceInputError.recognizerUnavailable

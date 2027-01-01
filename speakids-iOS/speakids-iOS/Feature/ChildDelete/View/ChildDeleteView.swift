@@ -1,5 +1,5 @@
 //
-//  ChildListDeleteModalView.swift
+//  ChildDeleteView.swift
 //  speakids-iOS
 //
 //  Created by h2e on 11/22/26.
@@ -7,14 +7,14 @@
 
 import SwiftUI
 
-struct ChildListDeleteModalView: View {
+struct ChildDeleteView: View {
     @Environment(AppRouter.self) private var router
 
-    @State private var viewModel: ChildListDeleteViewModel
+    @State private var viewModel: ChildDeleteViewModel
 
     private let child: ChildModel
 
-    init(child: ChildModel, viewModel: ChildListDeleteViewModel) {
+    init(child: ChildModel, viewModel: ChildDeleteViewModel) {
         self.child = child
         _viewModel = State(initialValue: viewModel)
     }
@@ -82,7 +82,7 @@ struct ChildListDeleteModalView: View {
     }
 }
 
-private extension ChildListDeleteModalView {
+private extension ChildDeleteView {
     enum Metric {
         static let spacing: CGFloat = 26
         static let textSpacing: CGFloat = 9

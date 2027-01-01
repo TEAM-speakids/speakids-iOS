@@ -216,9 +216,9 @@ struct RootView: View {
                 VoiceInputView(teacherName: teacherName, viewModel: voiceInputViewModel)
             }
         case .childDelete(let child):
-            ChildListDeleteModalView(
+            ChildDeleteView(
                 child: child,
-                viewModel: ChildListDeleteViewModel(
+                viewModel: ChildDeleteViewModel(
                     childID: child.id,
                     service: dependency.childService
                 )

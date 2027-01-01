@@ -51,8 +51,13 @@ enum ChildMapper {
                 phone: phoneDigits(draft.parentPhoneNumber),
                 relationship: draft.relationship.serverValue
             ),
-            note: note(draft.note)
+            note: note(draft.note),
+            isNoteChanged: draft.isNoteChanged
         )
+    }
+
+    static func map(_ dto: ChildIDResponseDTO) -> Int {
+        dto.childID
     }
 
     private static func map(_ dto: ChildrenResponseDTO.Child) -> ChildModel {

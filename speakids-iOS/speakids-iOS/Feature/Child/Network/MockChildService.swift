@@ -7,24 +7,29 @@
 
 import Foundation
 
-struct MockChildService {}
+struct MockChildService {
+    private static let children = [
+        ChildModel(id: 1, name: "김우진"),
+        ChildModel(id: 2, name: "김준혁"),
+        ChildModel(id: 3, name: "신예준"),
+        ChildModel(id: 4, name: "이하연")
+    ]
+}
 
 extension MockChildService: ChildServiceProtocol {
     func fetchChildren(keyword: String?) async throws -> [ChildModel] {
-        let children = [
-            ChildModel(id: 1, name: "김우진"),
-            ChildModel(id: 2, name: "김준혁"),
-            ChildModel(id: 3, name: "신예준"),
-            ChildModel(id: 4, name: "이하연")
-        ]
-        guard let keyword else { return children }
-        return children.filter { $0.name.contains(keyword) }
+        guard let keyword else { return Self.children }
+        return Self.children.filter { $0.name.contains(keyword) }
     }
 
     func fetchChild(childID: Int) async throws -> ChildDetailModel {
-        ChildDetailModel(
-            id: childID,
-            name: "김우진",
+        guard let child = Self.children.first(where: { $0.id == childID }) else {
+            throw NetworkError.emptyData
+        }
+
+        return ChildDetailModel(
+            id: child.id,
+            name: child.name,
             birthDate: Date(timeIntervalSince1970: 1647302400),
             gender: .male,
             parentName: "김민수",

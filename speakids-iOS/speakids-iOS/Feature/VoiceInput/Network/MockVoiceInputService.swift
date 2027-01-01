@@ -52,6 +52,10 @@ extension MockVoiceInputService: VoiceInputRecognitionServiceProtocol {
 }
 
 extension MockVoiceInputService: VoiceInputTranscriptionServiceProtocol {
+    func requestTranscriptionAuthorization() async -> Bool {
+        true
+    }
+
     func transcribeRecording(at url: URL, contextualStrings: [String]) async throws -> String {
         Sample.words.joined(separator: Sample.separator)
     }

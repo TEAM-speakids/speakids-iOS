@@ -62,7 +62,7 @@ final class WatchSyncReceiver: NSObject {
 
     private func createCareRecords(fromRecordingAt url: URL) async -> [CareRecordModel]? {
         let children = (try? await childService.fetchChildren(keyword: nil)) ?? []
-        guard await voiceInputService.requestAuthorization(),
+        guard await voiceInputService.requestTranscriptionAuthorization(),
               let text = try? await voiceInputService.transcribeRecording(
                 at: url,
                 contextualStrings: children.flatMap(\.recognitionHints)

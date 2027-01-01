@@ -1,5 +1,5 @@
 //
-//  ChildListDeleteViewModel.swift
+//  ChildDeleteViewModel.swift
 //  speakids-iOS
 //
 //  Created by h2e on 11/22/26.
@@ -8,7 +8,7 @@
 import Observation
 
 @Observable
-final class ChildListDeleteViewModel {
+final class ChildDeleteViewModel {
     private let childID: Int
     private let service: any ChildServiceProtocol
 

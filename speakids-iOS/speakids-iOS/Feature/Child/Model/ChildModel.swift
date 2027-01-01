@@ -125,6 +125,7 @@ struct ChildDraftModel {
     let parentPhoneNumber: String
     let relationship: ChildRelationshipModel
     let note: String
+    var isNoteChanged = true
 }
 
 enum ChildGenderModel: CaseIterable {

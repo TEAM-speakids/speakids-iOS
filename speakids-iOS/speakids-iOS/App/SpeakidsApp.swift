@@ -11,6 +11,7 @@ import SwiftUI
 struct SpeakidsApp: App {
     @State private var dependency: AppDependency
     @State private var router = AppRouter()
+    @State private var toastPresenter = ToastPresenter()
     @State private var watchSyncReceiver: WatchSyncReceiver
     @State private var notificationService: LocalNotificationService
     @State private var isSplashFinished = false
@@ -39,6 +40,7 @@ struct SpeakidsApp: App {
                 RootView()
                     .environment(dependency)
                     .environment(router)
+                    .environment(toastPresenter)
                     .environment(watchSyncReceiver)
 
                 if !isSplashFinished {

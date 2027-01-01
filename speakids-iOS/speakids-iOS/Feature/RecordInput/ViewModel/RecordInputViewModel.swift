@@ -14,9 +14,10 @@ final class RecordInputViewModel {
     var selectedChild: ChildModel?
     private(set) var selectedCategory: CareRecordCategoryModel?
     private(set) var children: [ChildModel] = []
+    private(set) var hasFetchedChildren = false
 
     var canSave: Bool {
-        selectedChild != nil && selectedCategory != nil && !trimmedContent.isEmpty
+        selectedChild != nil && selectedCategory != nil && !trimmedContent.isEmpty && !isSaving
     }
 
     private var isSaving = false
@@ -39,6 +40,7 @@ final class RecordInputViewModel {
     func fetchChildren() async {
         guard let children = try? await childService.fetchChildren(keyword: nil) else { return }
         self.children = children
+        hasFetchedChildren = true
     }
 
     func selectCategory(_ category: CareRecordCategoryModel) {
@@ -46,7 +48,7 @@ final class RecordInputViewModel {
     }
 
     func saveRecord() async -> Bool {
-        guard canSave, !isSaving, let selectedChild, let selectedCategory else { return false }
+        guard canSave, let selectedChild, let selectedCategory else { return false }
 
         isSaving = true
         defer { isSaving = false }

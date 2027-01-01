@@ -49,8 +49,10 @@ struct VoiceMemoViewModelTests {
         let viewModel = makeViewModel()
 
         await viewModel.startRecording()
+        let phase = viewModel.phase
+        await viewModel.finishRecording()
 
-        #expect(viewModel.phase == .recording)
+        #expect(phase == .recording)
     }
 
     @Test
@@ -62,11 +64,14 @@ struct VoiceMemoViewModelTests {
         let pausedPhase = viewModel.phase
         let isPaused = recorderService.isPaused
         viewModel.togglePause()
+        let resumedPhase = viewModel.phase
+        let isResumed = !recorderService.isPaused
+        await viewModel.finishRecording()
 
         #expect(pausedPhase == .paused)
         #expect(isPaused)
-        #expect(viewModel.phase == .recording)
-        #expect(!recorderService.isPaused)
+        #expect(resumedPhase == .recording)
+        #expect(isResumed)
     }
 
     @Test
@@ -99,9 +104,12 @@ struct VoiceMemoViewModelTests {
 
         await viewModel.startRecording()
         await waitUntil { viewModel.elapsedSeconds == 65 }
+        let elapsedText = viewModel.elapsedText
+        let lastLevel = viewModel.levels.last
+        await viewModel.finishRecording()
 
-        #expect(viewModel.elapsedText == "01:05")
-        #expect(viewModel.levels.last == 0.5)
+        #expect(elapsedText == "01:05")
+        #expect(lastLevel == 0.5)
     }
 
     @Test

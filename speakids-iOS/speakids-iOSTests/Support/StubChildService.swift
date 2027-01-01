@@ -8,6 +8,8 @@
 @testable import speakids_iOS
 
 final class StubChildService {
+    var isFailing = false
+
     private let children: [ChildModel]
 
     init(children: [ChildModel]) {
@@ -17,7 +19,8 @@ final class StubChildService {
 
 extension StubChildService: ChildServiceProtocol {
     func fetchChildren(keyword: String?) async throws -> [ChildModel] {
-        children
+        guard !isFailing else { throw TestError.failed }
+        return children
     }
 
     func fetchChild(childID: Int) async throws -> ChildDetailModel {

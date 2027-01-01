@@ -131,16 +131,6 @@ struct VoiceInputViewModelTests {
             childService: StubChildService(children: [jiwoo])
         )
     }
-
-    private func waitUntil(_ condition: () -> Bool) async {
-        for _ in 0..<Limit.yieldCount where !condition() {
-            await Task.yield()
-        }
-    }
-}
-
-private enum Limit {
-    static let yieldCount = 1_000
 }
 
 private final class FakeVoiceInputService {

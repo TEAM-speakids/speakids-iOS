@@ -8,32 +8,19 @@
 import MessageUI
 import SwiftUI
 
-enum BriefingMessageComposeResult {
-    case sent
-    case cancelled
-    case failed
-}
-
 struct BriefingMessageComposeView: UIViewControllerRepresentable {
-    @Binding var isPresented: Bool
-
     let recipient: String
     let content: String
-    let onFinish: (BriefingMessageComposeResult) -> Void
+    let onFinish: (BriefingMessageResultModel) -> Void
 
     static var canSendText: Bool {
         MFMessageComposeViewController.canSendText()
     }
 
     final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
-        private var isPresented: Binding<Bool>
-        private let onFinish: (BriefingMessageComposeResult) -> Void
+        private let onFinish: (BriefingMessageResultModel) -> Void
 
-        init(
-            isPresented: Binding<Bool>,
-            onFinish: @escaping (BriefingMessageComposeResult) -> Void
-        ) {
-            self.isPresented = isPresented
+        init(onFinish: @escaping (BriefingMessageResultModel) -> Void) {
             self.onFinish = onFinish
         }
 
@@ -41,8 +28,6 @@ struct BriefingMessageComposeView: UIViewControllerRepresentable {
             _ controller: MFMessageComposeViewController,
             didFinishWith result: MessageComposeResult
         ) {
-            isPresented.wrappedValue = false
-
             switch result {
             case .sent:
                 onFinish(.sent)
@@ -55,7 +40,7 @@ struct BriefingMessageComposeView: UIViewControllerRepresentable {
             }
         }
     }
-    
+
     func makeUIViewController(context: Context) -> MFMessageComposeViewController {
         let controller = MFMessageComposeViewController()
         controller.recipients = [recipient]
@@ -70,6 +55,6 @@ struct BriefingMessageComposeView: UIViewControllerRepresentable {
     ) {}
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(isPresented: $isPresented, onFinish: onFinish)
+        Coordinator(onFinish: onFinish)
     }
 }

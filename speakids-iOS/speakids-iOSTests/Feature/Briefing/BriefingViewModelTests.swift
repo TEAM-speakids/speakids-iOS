@@ -1231,7 +1231,7 @@ struct BriefingViewModelTests {
         let draft = try #require(viewModel.messageDraft(for: target))
 
         viewModel.selectKid(kidID: 2)
-        let isCompleted = viewModel.completeSending(target: draft.target)
+        let isCompleted = viewModel.handleMessageResult(.sent, target: draft.target)
 
         #expect(isCompleted)
         #expect(viewModel.isSent(kidID: 1))
@@ -1246,11 +1246,11 @@ struct BriefingViewModelTests {
         let target = try #require(viewModel.sendTarget)
         let draft = try #require(viewModel.messageDraft(for: target))
 
-        let isCompleted = viewModel.completeSending(target: draft.target)
+        let isCompleted = viewModel.handleMessageResult(.sent, target: draft.target)
         try #require(isCompleted)
         viewModel.continueBriefing()
 
-        let isDuplicateCompleted = viewModel.completeSending(target: draft.target)
+        let isDuplicateCompleted = viewModel.handleMessageResult(.sent, target: draft.target)
 
         #expect(!isDuplicateCompleted)
         #expect(viewModel.selectedKidID == 2)
@@ -1258,6 +1258,23 @@ struct BriefingViewModelTests {
         #expect(viewModel.sentKidIDs == [1])
         #expect(viewModel.lastSentKidID == 1)
         #expect(viewModel.remainingKids.map(\.id) == [2])
+    }
+
+    @Test(arguments: [BriefingMessageResultModel.cancelled, .failed])
+    func canReopenDraftAfterUnsuccessfulSend(result: BriefingMessageResultModel) async throws {
+        let viewModel = BriefingViewModel(service: MockBriefingService())
+        await viewModel.fetchAndSelectInitialKid()
+        let target = try #require(viewModel.sendTarget)
+        let draft = try #require(viewModel.messageDraft(for: target))
+
+        let isCompleted = viewModel.handleMessageResult(result, target: draft.target)
+
+        #expect(!isCompleted)
+        #expect(viewModel.phase == .compose)
+        #expect(viewModel.selectedKidID == target.kidID)
+        #expect(viewModel.lastSentKidID == nil)
+        #expect(viewModel.sentKidIDs.isEmpty)
+        #expect(viewModel.messageDraft(for: draft.target) != nil)
     }
 
     @Test
@@ -1279,7 +1296,7 @@ struct BriefingViewModelTests {
         viewModel.selectInitialKid()
 
         #expect(viewModel.messageDraft(for: target) == nil)
-        #expect(!viewModel.completeSending(target: target))
+        #expect(!viewModel.handleMessageResult(.sent, target: target))
         #expect(viewModel.sentKidIDs.isEmpty)
     }
 
@@ -1328,7 +1345,7 @@ struct BriefingViewModelTests {
         let firstDraft = try #require(viewModel.messageDraft(for: firstTarget))
 
         #expect(firstDraft.content.contains("더 간결하게"))
-        #expect(viewModel.completeSending(target: firstDraft.target))
+        #expect(viewModel.handleMessageResult(.sent, target: firstDraft.target))
         #expect(viewModel.phase == .sent)
         #expect(viewModel.lastSentKid?.parentRecipientText == "지우의 부모님에게")
         #expect(viewModel.remainingKids.map(\.id) == [2])
@@ -1341,7 +1358,7 @@ struct BriefingViewModelTests {
         let secondTarget = try #require(viewModel.sendTarget)
         let secondDraft = try #require(viewModel.messageDraft(for: secondTarget))
         #expect(firstDraft.recipient != secondDraft.recipient)
-        #expect(viewModel.completeSending(target: secondDraft.target))
+        #expect(viewModel.handleMessageResult(.sent, target: secondDraft.target))
 
         #expect(viewModel.phase == .allDone)
         #expect(viewModel.lastSentKid?.parentRecipientText == "하준이의 부모님에게")

@@ -57,17 +57,25 @@ struct BriefingMessageModel {
     let content: String
 }
 
-struct BriefingSendTargetModel: Equatable {
+struct BriefingSendTargetModel: Hashable {
     let date: String
     let kidID: Int
     let kidName: String
     let briefingID: Int
 }
 
-struct BriefingMessageDraftModel {
+struct BriefingMessageDraftModel: Identifiable {
     let target: BriefingSendTargetModel
     let recipient: String
     let content: String
+
+    var id: BriefingSendTargetModel { target }
+}
+
+enum BriefingMessageResultModel {
+    case sent
+    case cancelled
+    case failed
 }
 
 struct BriefingPreparationKeyModel: Equatable {

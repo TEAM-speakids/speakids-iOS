@@ -243,8 +243,11 @@ final class BriefingViewModel {
         )
     }
 
-    func completeSending(target: BriefingSendTargetModel) -> Bool {
-        guard briefing?.date == target.date else { return false }
+    func handleMessageResult(
+        _ result: BriefingMessageResultModel,
+        target: BriefingSendTargetModel
+    ) -> Bool {
+        guard case .sent = result, briefing?.date == target.date else { return false }
         return completeSending(kidID: target.kidID)
     }
 

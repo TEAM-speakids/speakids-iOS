@@ -13,7 +13,6 @@ struct BriefingView: View {
     private let viewModel: BriefingViewModel
     @State private var hasInitialized = false
     @State private var messageDraft: BriefingMessageDraftModel?
-    @State private var isMessagePresented = false
     @State private var isFirstTextVisible = true
     @State private var isSecondTextVisible = false
     @State private var isStampVisible = false
@@ -21,7 +20,6 @@ struct BriefingView: View {
     private var canComposeMessage: Bool {
         hasInitialized
             && viewModel.sendTarget != nil
-            && !isMessagePresented
             && messageDraft == nil
             && (viewModel.isMockPreview || BriefingMessageComposeView.canSendText)
     }
@@ -49,17 +47,15 @@ struct BriefingView: View {
             guard !Task.isCancelled else { return }
             hasInitialized = true
         }
-        .sheet(isPresented: $isMessagePresented, onDismiss: { messageDraft = nil }) {
-            if let draft = messageDraft {
-                BriefingMessageComposeView(
-                    isPresented: $isMessagePresented,
-                    recipient: draft.recipient,
-                    content: draft.content,
-                    onFinish: { result in
-                        handleMessageResult(result, target: draft.target)
-                    }
-                )
-            }
+        .sheet(item: $messageDraft) { draft in
+            BriefingMessageComposeView(
+                recipient: draft.recipient,
+                content: draft.content,
+                onFinish: { result in
+                    messageDraft = nil
+                    handleMessageResult(result, target: draft.target)
+                }
+            )
         }
         .onChange(of: confirmedTarget) { _, target in
             guard let target else { return }
@@ -424,16 +420,14 @@ struct BriefingView: View {
             handleMessageResult(.sent, target: draft.target)
         } else {
             messageDraft = draft
-            isMessagePresented = true
         }
     }
 
     private func handleMessageResult(
-        _ result: BriefingMessageComposeResult,
+        _ result: BriefingMessageResultModel,
         target: BriefingSendTargetModel
     ) {
-        guard case .sent = result,
-              viewModel.completeSending(target: target),
+        guard viewModel.handleMessageResult(result, target: target),
               viewModel.phase == .sent
         else { return }
 

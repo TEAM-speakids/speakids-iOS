@@ -66,8 +66,18 @@ xcodebuild -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-watchOS
 xcodebuild test -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-iOS -destination 'platform=iOS Simulator,name=iPhone 18 Pro' CODE_SIGNING_ALLOWED=NO
 ```
 
-- 테스트는 `speakids-iOS/speakids-iOSTests/`에 앱과 같은 폴더 구조로 둡니다. (`Feature/Home/HomeMapperTests.swift`)
-- Swift Testing(`import Testing`, `@Test`, `#expect`)을 쓰고, 앱 코드는 `@testable import speakids_iOS`로 가져옵니다.
+워치 테스트는 워치 시뮬레이터의 ID를 찾아 넣어 실행합니다. 이름으로 지정하면 같은 이름의 시뮬레이터가 여러 개일 때 실패합니다.
+
+```bash
+xcrun simctl list devices available | grep 'Apple Watch'
+```
+
+```bash
+xcodebuild test -project speakids-iOS/speakids-iOS.xcodeproj -scheme speakids-watchOS -destination 'platform=watchOS Simulator,id=<워치 시뮬레이터 ID>' CODE_SIGNING_ALLOWED=NO
+```
+
+- 아이폰 테스트는 `speakids-iOS/speakids-iOSTests/`에, 워치 테스트는 `speakids-iOS/speakids-watchOSTests/`에 앱과 같은 폴더 구조로 둡니다. (`Feature/Home/HomeMapperTests.swift`)
+- Swift Testing(`import Testing`, `@Test`, `#expect`)을 쓰고, 앱 코드는 `@testable import speakids_iOS`(워치는 `speakids_watchOS`)로 가져옵니다.
 - 파일과 타입 이름은 `<대상 타입>Tests`입니다.
 - 서버에 실제로 요청하지 않습니다. Service는 Mock을 넣어 테스트합니다.
 

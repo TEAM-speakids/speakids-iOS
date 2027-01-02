@@ -68,18 +68,45 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             test-without-building
 
-      - name: Build watchOS
+      - name: Find watchOS simulator
+        id: watch-simulator
         if: ${{ !cancelled() && steps.prepare-config.outcome == 'success' }}
+        run: |
+          WATCH_SIMULATOR_ID=$(xcrun simctl list devices available | grep 'Apple Watch' | tail -n 1 | grep -oE '[0-9A-F-]{36}')
+          if [ -z "$WATCH_SIMULATOR_ID" ]; then
+            echo 'No available watchOS simulator was found.'
+            exit 1
+          fi
+          echo "WATCHOS_TEST_DESTINATION=platform=watchOS Simulator,id=$WATCH_SIMULATOR_ID" >> "$GITHUB_ENV"
+
+      - name: Build watchOS for testing
+        id: build-watchos
+        if: ${{ !cancelled() && steps.watch-simulator.outcome == 'success' }}
         run: |
           xcodebuild \
             -project speakids-iOS/speakids-iOS.xcodeproj \
             -scheme speakids-watchOS \
-            -destination 'generic/platform=watchOS Simulator' \
+            -destination "$WATCHOS_TEST_DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/watchOSDerivedData" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             -onlyUsePackageVersionsFromResolvedFile \
             -resultBundlePath "$RUNNER_TEMP/watchos-build.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build-for-testing
+
+      - name: Test watchOS
+        if: ${{ !cancelled() && steps.build-watchos.outcome == 'success' }}
+        run: |
+          xcodebuild \
+            -project speakids-iOS/speakids-iOS.xcodeproj \
+            -scheme speakids-watchOS \
+            -destination "$WATCHOS_TEST_DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/watchOSDerivedData" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -resultBundlePath "$RUNNER_TEMP/watchos-test.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            test-without-building
 
       - name: Upload Xcode results on failure
         if: ${{ failure() }}
